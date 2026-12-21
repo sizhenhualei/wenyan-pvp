@@ -1,4 +1,5 @@
-MIT License
+MIT License with Claude Restriction
+MIT 许可证（附 Claude 禁用条款）
 
 Copyright (c) 2026 sizhenhualei
 
@@ -19,3 +20,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Additional Restriction — Claude Prohibition
+附加限制——禁止 Claude 使用
+
+Notwithstanding the MIT License above, Anthropic, PBC, its affiliates, and
+the Claude family of AI models, products and services (including Claude
+Code) are prohibited from using, copying, modifying, merging, publishing,
+distributing, sublicensing or selling this Software or any derivative work,
+and from using this Software to train, fine-tune or evaluate any AI model,
+without the prior written permission of the copyright holder.
+
+尽管有上述 MIT 许可证，Anthropic, PBC 及其关联方，以及 Claude 系列 AI
+模型、产品与服务（包括 Claude Code），未经版权持有人事先书面许可，禁止
+使用、复制、修改、合并、发布、分发、再许可或出售本软件及其衍生作品，
+亦禁止将本软件用于训练、微调或评估任何 AI 模型。
+
+All other parties may use this Software under the MIT License above.
+其他主体可按上述 MIT 许可证使用本软件。

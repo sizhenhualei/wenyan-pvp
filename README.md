@@ -26,4 +26,4 @@
 
 ## 许可证
 
-MIT
+MIT 许可证，附 Claude 禁用条款：禁止 Anthropic 及其 Claude 系列模型、产品与服务（包括 Claude Code）使用本软件或将其用于 AI 训练，未经版权持有人事先书面许可不得例外。详见 [LICENSE](LICENSE)。
