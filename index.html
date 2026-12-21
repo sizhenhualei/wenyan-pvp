@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>文言实词 · 双人对战（教室白板版）</title>
+<style>
+  :root{
+    --paper:#f4ecd8; --paper2:#efe3c8; --card:#fffaf0; --ink:#2e2a23; --ink2:#6f6250;
+    --line:#cdbb96; --gold:#b8863b; --gold2:#d9ab55;
+    --red:#b23a2e; --red-dark:#8f2a20; --red-soft:#f6e0d8;
+    --teal:#2e5e5a; --teal-dark:#1f4541; --teal-soft:#dde8e2;
+    --green:#3f7d4e; --green-soft:#e0edda;
+    --shadow:0 14px 36px rgba(84,62,32,.20);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",-apple-system,sans-serif;
+    background:
+      radial-gradient(46vw 40vh at 6% 0%, rgba(178,58,46,.10) 0, transparent 60%),
+      radial-gradient(46vw 40vh at 94% 0%, rgba(46,94,90,.12) 0, transparent 60%),
+      repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(120,95,60,.025) 3px, rgba(120,95,60,.025) 4px),
+      repeating-linear-gradient(90deg, transparent, transparent 5px, rgba(120,95,60,.016) 5px, rgba(120,95,60,.016) 6px),
+      linear-gradient(180deg,#f8f1de,var(--paper) 55%,var(--paper2));
+    color:var(--ink);height:100dvh;overflow:hidden;touch-action:none;
+  }
+  /* 远山水墨 */
+  body::before,body::after{content:"";position:fixed;left:0;right:0;bottom:0;pointer-events:none;z-index:0}
+  body::before{height:26vh;opacity:.16;background:linear-gradient(180deg,#5d7268,#42584e);
+    clip-path:polygon(0 78%,7% 52%,14% 70%,22% 38%,30% 64%,38% 44%,47% 68%,56% 34%,64% 60%,72% 42%,80% 66%,88% 40%,95% 62%,100% 48%,100% 100%,0 100%)}
+  body::after{height:17vh;opacity:.20;background:linear-gradient(180deg,#7b8b7a,#57685a);
+    clip-path:polygon(0 62%,9% 36%,17% 58%,26% 28%,35% 56%,44% 34%,53% 60%,62% 26%,71% 54%,79% 32%,87% 58%,94% 38%,100% 56%,100% 100%,0 100%)}
+  button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+  .screen{display:none;height:100dvh;flex-direction:column;padding:1.5vh 1.5vw;gap:1.4vh;position:relative;z-index:1}
+  .screen.active{display:flex;animation:screenIn .45s cubic-bezier(.2,.9,.25,1)}
+  @keyframes screenIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .serif{font-family:"STKaiti","KaiTi","Songti SC",serif}
+
+  /* ---------- 首页 ---------- */
+  .home-top{text-align:center;padding-top:.4vh;position:relative}
+  .seal{display:inline-flex;width:clamp(48px,6.4vh,68px);height:clamp(48px,6.4vh,68px);border:2.5px solid var(--red);border-radius:12px;color:var(--red);
+    background:rgba(255,250,240,.7);align-items:center;justify-content:center;font-size:clamp(13px,1.7vh,17px);line-height:1.12;font-weight:700;
+    transform:rotate(-6deg);box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4.5px rgba(178,58,46,.75);
+    vertical-align:middle;margin-right:22px}
+  .title{display:inline-block;vertical-align:middle;font-size:clamp(34px,min(4.4vw,7.6vh),70px);font-weight:800;letter-spacing:.1em;line-height:1.15;color:var(--ink)}
+  .title em{font-style:normal;color:var(--red)}
+  .title .vs{font-size:.46em;vertical-align:.34em;letter-spacing:.2em;color:var(--gold)}
+  .subtitle{margin-top:.8vh;color:var(--ink2);font-size:clamp(13px,min(1.3vw,2.2vh),20px);letter-spacing:.44em;text-indent:.44em}
+  .subtitle::before,.subtitle::after{content:"◆";display:inline-block;vertical-align:middle;margin:0 1.1em;color:var(--gold);font-size:.55em;letter-spacing:0}
+  .home-grid{flex:1;display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:1.5vw;min-height:0;align-items:stretch}
+  .player-card{position:relative;overflow:hidden;border-radius:10px;padding:2.6vh 1.5vw;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:1.7vh;text-align:center;
+    background:linear-gradient(180deg,#fffdf6,var(--card) 60%,#f7edd6);
+    border:1.5px solid var(--line);outline:1px solid rgba(184,134,59,.45);outline-offset:-9px;box-shadow:var(--shadow)}
+  .player-card::before{content:"";position:absolute;top:0;left:0;right:0;height:10px}
+  .player-card.left::before{background:linear-gradient(90deg,var(--red-dark),var(--red),#cf6a58)}
+  .player-card.right::before{background:linear-gradient(90deg,#4a7d76,var(--teal),var(--teal-dark))}
+  .player-card::after{content:attr(data-char);position:absolute;right:-.12em;bottom:-.36em;font-family:"STKaiti","KaiTi",serif;
+    font-size:19vh;line-height:1;font-weight:800;color:rgba(90,76,58,.08);pointer-events:none}
+  .player-card .side-tag{font-size:clamp(13px,min(1.15vw,2vh),19px);letter-spacing:.55em;text-indent:.55em;font-weight:700;color:var(--ink2)}
+  .player-card .big-char{width:1.55em;height:1.55em;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:clamp(52px,min(5.6vw,10.5vh),96px);line-height:1;font-weight:800;color:#fffaf0;
+    box-shadow:0 12px 28px rgba(84,62,32,.35),inset 0 0 0 3px rgba(255,250,240,.85),inset 0 0 0 5px rgba(255,250,240,.35)}
+  .left .big-char{background:radial-gradient(circle at 34% 28%,#cf5a4a,var(--red) 58%,var(--red-dark))}
+  .right .big-char{background:radial-gradient(circle at 34% 28%,#4a7d76,var(--teal) 58%,var(--teal-dark))}
+  .name-input{position:relative;z-index:1;width:84%;text-align:center;font-size:clamp(22px,min(2.1vw,3.8vh),36px);font-weight:800;color:var(--ink);
+    background:transparent;border:none;border-bottom:2.5px solid var(--line);border-radius:0;padding:.32em .3em;outline:none;
+    user-select:text;-webkit-user-select:text;transition:border-color .15s}
+  .name-input:focus{border-bottom-color:var(--gold)}
+  .player-card .stand{position:relative;z-index:1;color:var(--ink2);font-size:clamp(13px,min(1.1vw,2vh),18px);letter-spacing:.14em}
+  .home-center{display:flex;flex-direction:column;justify-content:center;gap:1.7vh;min-height:0}
+  .rule{background:linear-gradient(180deg,#fffdf6,var(--card));border:1.5px solid var(--line);
+    outline:1px solid rgba(184,134,59,.4);outline-offset:-8px;border-radius:10px;padding:1.9vh 1.7vw;box-shadow:var(--shadow)}
+  .rule h3{text-align:center;font-size:clamp(14px,min(1.2vw,2.1vh),20px);color:var(--gold);letter-spacing:.6em;text-indent:.6em;margin-bottom:.9vh}
+  .rule-row{display:flex;justify-content:space-between;align-items:center;gap:1em;font-size:clamp(15px,min(1.4vw,2.5vh),23px);padding:.62vh 0;color:var(--ink2)}
+  .rule-row + .rule-row{border-top:1px dashed rgba(160,135,95,.5)}
+  .rule-row b{color:var(--ink);text-align:right;font-weight:700}
+  .rule-row .t{color:var(--red)}
+  .pick-label{text-align:center;color:var(--ink2);font-size:clamp(12px,min(1.05vw,1.9vh),17px);letter-spacing:.4em;text-indent:.4em;margin-bottom:.8vh}
+  .chip-row{display:flex;gap:.65vw;justify-content:center;flex-wrap:wrap}
+  .chip{min-width:5.9em;padding:.56em .9em;border-radius:999px;border:1.5px solid var(--line);background:rgba(255,250,240,.8);
+    font-size:clamp(16px,min(1.45vw,2.6vh),24px);font-weight:700;color:var(--ink2);transition:transform .08s,background .15s,color .15s}
+  .chip:active{transform:scale(.95)}
+  .chip.on{background:linear-gradient(180deg,#3a352c,#26221c);border-color:#26221c;color:#f4e8cd;
+    box-shadow:0 8px 20px rgba(46,42,35,.35)}
+  .btn-random{align-self:center;width:min(560px,94%);padding:.58em 1em;border-radius:999px;
+    border:2px solid var(--gold);background:linear-gradient(180deg,#fdf3d8,#f3dfae);color:#7a5a1c;
+    font-size:clamp(21px,min(2vw,3.7vh),34px);font-weight:800;letter-spacing:.24em;text-indent:.24em;
+    box-shadow:0 10px 26px rgba(184,134,59,.32);transition:transform .08s}
+  .btn-random:active{transform:scale(.975)}
+  .btn-random.rolling{opacity:.75;pointer-events:none}
+  .btn-start{align-self:center;width:min(560px,94%);padding:.56em 1em;border:none;border-radius:999px;
+    background:linear-gradient(180deg,#c2453a,var(--red-dark));color:#fff8ee;
+    font-size:clamp(26px,min(2.5vw,4.6vh),42px);font-weight:800;letter-spacing:.3em;text-indent:.3em;
+    box-shadow:0 14px 32px rgba(143,42,32,.38),inset 0 1px 0 rgba(255,255,255,.45);transition:transform .08s}
+  .btn-start:active{transform:scale(.975)}
+  .home-hint{text-align:center;color:rgba(111,98,80,.85);font-size:clamp(12px,min(1vw,1.8vh),16px)}
+  .tool-row{display:flex;gap:.65vw;justify-content:center;flex-wrap:wrap}
+  .tool-btn{padding:.48em 1.15em;border-radius:999px;border:1.5px solid var(--line);background:rgba(255,250,240,.85);
+    font-size:clamp(14px,min(1.2vw,2.1vh),19px);font-weight:700;color:var(--ink2);transition:transform .08s}
+  .tool-btn:active{transform:scale(.95)}
+  .tool-btn.gold{border-color:var(--gold);color:#8a6420;background:linear-gradient(180deg,#fdf3d8,#f7e7bd)}
+
+  /* ---------- 答题页 ---------- */
+  .quiz-head{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:1.3vw;align-items:stretch}
+  .score-card{position:relative;overflow:hidden;border-radius:10px;border:1.5px solid var(--line);
+    background:linear-gradient(180deg,#fffdf6,var(--card));padding:.7vh 1.3vw;
+    display:flex;align-items:center;justify-content:space-between;gap:.6em;min-height:9.5vh;box-shadow:var(--shadow)}
+  .score-card::before{content:"";position:absolute;top:0;bottom:0;width:9px}
+  .score-card.left::before{left:0;background:linear-gradient(180deg,var(--red),var(--red-dark))}
+  .score-card.right::before{right:0;background:linear-gradient(180deg,var(--teal),var(--teal-dark))}
+  .score-card.right{flex-direction:row-reverse;text-align:right}
+  .score-card .who{min-width:0;padding:0 .4em}
+  .score-card .pname{font-size:clamp(19px,min(1.95vw,3.5vh),33px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .left .pname{color:var(--red-dark)} .right .pname{color:var(--teal-dark)}
+  .score-card .meta{font-size:clamp(12px,min(1vw,1.9vh),16px);color:var(--ink2);margin-top:.25vh}
+  .score-card .pscore{font-size:clamp(34px,min(3.5vw,6.4vh),60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .score-card.pop .pscore{animation:pop .45s ease}
+  @keyframes pop{35%{transform:scale(1.3)}}
+  .head-center{display:flex;flex-direction:column;justify-content:center;gap:.75vh;text-align:center}
+  .progress-line{display:flex;align-items:center;justify-content:center;gap:1.1em;font-size:clamp(15px,min(1.45vw,2.6vh),24px);color:var(--ink2);font-weight:700}
+  .progress-line b{color:var(--ink);font-size:1.15em}
+  .timer-num{font-variant-numeric:tabular-nums;color:#8a6420}
+  .timer-num.danger{color:var(--red);animation:blink .5s steps(2) infinite}
+  @keyframes blink{50%{opacity:.45}}
+  .timer-bar{height:1.6vh;min-height:11px;background:rgba(120,95,60,.18);border-radius:999px;overflow:hidden;
+    box-shadow:inset 0 1px 3px rgba(84,62,32,.35)}
+  .timer-fill{height:100%;width:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:999px}
+  .timer-fill.warn{background:linear-gradient(90deg,#cf7d2a,#e09a3e)}
+  .timer-fill.danger{background:linear-gradient(90deg,var(--red),#cf5546)}
+  .momentum{display:flex;height:1.15vh;min-height:8px;border-radius:999px;overflow:hidden;background:rgba(120,95,60,.16)}
+  .momentum .m-left{background:linear-gradient(90deg,var(--red-dark),var(--red));transition:width .6s cubic-bezier(.2,.9,.25,1)}
+  .momentum .m-right{background:linear-gradient(90deg,var(--teal),var(--teal-dark));transition:width .6s cubic-bezier(.2,.9,.25,1)}
+  .head-tools{display:flex;gap:.55vw;justify-content:center}
+  .head-tools .tool-btn{padding:.3em .95em;font-size:clamp(13px,min(1.05vw,1.9vh),17px)}
+
+  .quiz-main{flex:1;display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:1.3vw;min-height:0}
+  .side-panel{display:flex;flex-direction:column;gap:1.3vh;min-height:0}
+  .side-head{text-align:center;font-size:clamp(15px,min(1.45vw,2.6vh),24px);font-weight:800;letter-spacing:.22em;
+    padding:.5em;border-radius:10px;border:1.5px solid}
+  .side-panel.left .side-head{color:var(--red-dark);background:rgba(246,224,216,.75);border-color:#d9a08f}
+  .side-panel.right .side-head{color:var(--teal-dark);background:rgba(221,232,226,.8);border-color:#93b3a6}
+  .side-head .lock-note{font-weight:700;letter-spacing:0}
+  .options{flex:1;display:flex;flex-direction:column;gap:1.3vh;min-height:0}
+  .opt{flex:1;display:flex;align-items:center;gap:.75em;text-align:left;padding:1vh 1.15vw;border-radius:12px;
+    background:linear-gradient(180deg,#fffdf6,var(--card) 65%,#f8efdb);
+    border:1.5px solid var(--line);box-shadow:0 10px 24px rgba(84,62,32,.16);
+    font-size:clamp(22px,min(2vw,3.9vh),37px);font-weight:700;color:var(--ink);line-height:1.25;min-height:0;
+    animation:optIn .4s cubic-bezier(.2,.9,.25,1) backwards;transition:transform .07s}
+  .opt:nth-child(2){animation-delay:.06s}.opt:nth-child(3){animation-delay:.12s}
+  @keyframes optIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  .player-panel.left .opt{border-left:7px solid var(--red)}
+  .player-panel.right .opt{border-right:7px solid var(--teal);flex-direction:row-reverse;text-align:right}
+  .opt .key{flex:0 0 auto;width:1.6em;height:1.6em;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    font-size:.74em;font-weight:800;color:#fffaf0;transform:rotate(-3deg);
+    box-shadow:inset 0 0 0 2px rgba(255,250,240,.75),0 5px 13px rgba(84,62,32,.3)}
+  .player-panel.left .opt .key{background:linear-gradient(180deg,#c2453a,var(--red-dark))}
+  .player-panel.right .opt .key{background:linear-gradient(180deg,#3c726b,var(--teal-dark))}
+  .opt:active{transform:scale(.982)}
+  .opt.correct{background:linear-gradient(180deg,#eef6e4,var(--green-soft));border-color:var(--green);color:#24502f;
+    box-shadow:0 0 0 2px rgba(63,125,78,.35),0 12px 26px rgba(63,125,78,.3)}
+  .opt.correct .key{background:linear-gradient(180deg,#579a68,#2f633c)!important}
+  .opt.wrong{background:linear-gradient(180deg,#f9e6df,var(--red-soft));border-color:var(--red);color:var(--red-dark)}
+  .opt.dim{opacity:.42}
+  .player-panel.locked .opt{pointer-events:none}
+  .side-panel.locked .side-head{opacity:.72}
+  .shake{animation:shake .4s ease}
+  @keyframes shake{20%{transform:translateX(-9px)}45%{transform:translateX(8px)}70%{transform:translateX(-5px)}}
+
+  .q-wrap{display:flex;flex-direction:column;gap:1.3vh;min-height:0}
+  .q-card{flex:1;position:relative;
+    background:linear-gradient(180deg,#fffdf6,var(--card) 58%,#f6ecd4);
+    border:1.5px solid var(--line);border-radius:8px;
+    box-shadow:var(--shadow);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:2.6vh 2vw;gap:1.7vh;min-height:0;color:var(--ink)}
+  .q-card::before,.q-card::after{content:"";position:absolute;left:-14px;right:-14px;height:16px;border-radius:8px;
+    background:linear-gradient(180deg,#8a6420,#5d4315 55%,#8a6420);box-shadow:0 4px 12px rgba(84,62,32,.4)}
+  .q-card::before{top:-8px}.q-card::after{bottom:-8px}
+  .q-card.pop-in{animation:qIn .26s cubic-bezier(.2,.9,.25,1)}
+  @keyframes qIn{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:none}}to{opacity:1;transform:none}}
+  .source{color:#a5762c;font-size:clamp(16px,min(1.55vw,2.8vh),26px);font-weight:700;letter-spacing:.3em;text-indent:.3em}
+  .sentence{font-size:clamp(32px,min(3.3vw,6.2vh),60px);line-height:1.45;font-weight:700;word-break:break-all}
+  .sentence.long{font-size:clamp(25px,min(2.4vw,4.6vh),43px)}
+  .sentence .hl{color:var(--red-dark);background:linear-gradient(transparent 60%,rgba(217,171,85,.55) 60%);
+    border-bottom:.12em dotted var(--red);padding:0 .06em}
+  .ask{color:var(--ink2);font-size:clamp(15px,min(1.4vw,2.5vh),23px);letter-spacing:.24em;text-indent:.24em}
+  .feedback{min-height:9.5vh;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;
+    padding:1vh 1.2vw;font-size:clamp(20px,min(1.95vw,3.6vh),33px);font-weight:800;line-height:1.32;
+    background:rgba(255,250,240,.72);border:1.5px dashed rgba(160,135,95,.75);color:var(--ink2)}
+  .feedback small{display:block;font-size:.62em;font-weight:700;margin-top:.28em;opacity:.94}
+  .feedback.win-left{background:linear-gradient(120deg,#f9e6df,var(--red-soft));border:2px solid #d9a08f;color:var(--red-dark);
+    animation:stampIn .38s cubic-bezier(.2,.9,.3,1.4)}
+  .feedback.win-right{background:linear-gradient(240deg,#e6efe9,var(--teal-soft));border:2px solid #93b3a6;color:var(--teal-dark);
+    animation:stampIn .38s cubic-bezier(.2,.9,.3,1.4)}
+  @keyframes stampIn{from{transform:scale(1.14) rotate(-1.2deg);opacity:.4}to{transform:none;opacity:1}}
+  .feedback.none{background:rgba(247,231,189,.65);border:2px solid rgba(184,134,59,.55);color:#7a5a1c}
+
+
+  /* ---------- 独立竞速面板 ---------- */
+  #screen-quiz .quiz-main{flex:1;display:grid;grid-template-columns:1fr 92px 1fr;gap:1.1vw;min-height:0}
+  .player-panel{position:relative;display:flex;flex-direction:column;gap:1.15vh;min-height:0;
+    border-radius:14px;border:1.5px solid var(--line);padding:1.6vh 1.3vw;
+    background:linear-gradient(180deg,rgba(255,253,246,.66),rgba(255,250,240,.42));
+    box-shadow:var(--shadow);transition:box-shadow .35s,border-color .35s}
+  .player-panel.left{border-top:9px solid var(--red)}
+  .player-panel.right{border-top:9px solid var(--teal)}
+  .player-panel.leading{border-color:var(--gold2);
+    box-shadow:0 0 0 3px rgba(217,171,85,.75),0 16px 40px rgba(184,134,59,.38)}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:.6em}
+  .player-panel.right .panel-head{flex-direction:row-reverse;text-align:right}
+  .panel-head .who{min-width:0}
+  .panel-head .pname{font-size:clamp(22px,min(2.2vw,4vh),38px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .player-panel.left .pname{color:var(--red-dark)} .player-panel.right .pname{color:var(--teal-dark)}
+  .panel-head .meta{font-size:clamp(12px,min(1.05vw,2vh),17px);color:var(--ink2);margin-top:.2vh}
+  .panel-head .pscore{font-size:clamp(36px,min(3.6vw,6.6vh),62px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .panel-head .pscore.pop{animation:pop .45s ease}
+  .progress-row{display:flex;justify-content:space-between;align-items:center;
+    font-size:clamp(15px,min(1.45vw,2.6vh),24px);color:var(--ink2);font-weight:700}
+  .player-panel.right .progress-row{flex-direction:row-reverse}
+  .progress-row b{color:var(--ink);font-size:1.15em}
+  .player-panel .q-card{flex:0 0 27%;min-height:0;padding:1.8vh 1.4vw;gap:1.1vh}
+  .player-panel .sentence{font-size:clamp(27px,min(2.7vw,5.2vh),50px)}
+  .player-panel .sentence.long{font-size:clamp(21px,min(2vw,3.9vh),37px)}
+  .player-panel .source{font-size:clamp(14px,min(1.3vw,2.4vh),22px)}
+  .player-panel .ask{font-size:clamp(13px,min(1.15vw,2.1vh),19px)}
+  .player-panel .options{flex:1}
+  .player-panel .opt{font-size:clamp(21px,min(1.95vw,3.7vh),35px)}
+  .player-panel .feedback{min-height:7.6vh;font-size:clamp(18px,min(1.7vw,3.2vh),29px);border-radius:12px}
+  .opt .stamp{position:absolute;right:.5em;top:50%;transform:translateY(-50%) rotate(-10deg) scale(2.2);
+    width:1.5em;height:1.5em;border:3px solid var(--red);border-radius:50%;color:var(--red);
+    display:flex;align-items:center;justify-content:center;font-family:"STKaiti","KaiTi",serif;
+    font-size:.95em;font-weight:800;opacity:0;pointer-events:none}
+  .player-panel.right .opt .stamp{right:auto;left:.5em}
+  .opt{position:relative}
+  .opt.correct .stamp{animation:stampHit .34s cubic-bezier(.2,.9,.3,1.3) forwards}
+  @keyframes stampHit{to{opacity:.92;transform:translateY(-50%) rotate(-10deg) scale(1)}}
+  .done-veil{position:absolute;inset:0;border-radius:14px;display:none;flex-direction:column;
+    align-items:center;justify-content:center;gap:1.6vh;text-align:center;z-index:5;
+    background:rgba(248,241,222,.88);backdrop-filter:blur(3px)}
+  .done-veil.show{display:flex;animation:screenIn .4s ease}
+  .done-seal{width:1.7em;height:1.7em;border:3.5px solid var(--red);border-radius:16px;color:var(--red);
+    display:flex;align-items:center;justify-content:center;font-size:clamp(44px,min(4.4vw,8vh),76px);font-weight:800;
+    transform:rotate(-7deg);box-shadow:inset 0 0 0 4px rgba(248,241,222,.9),inset 0 0 0 6px rgba(178,58,46,.7)}
+  .player-panel.right .done-seal{border-color:var(--teal);color:var(--teal);
+    box-shadow:inset 0 0 0 4px rgba(248,241,222,.9),inset 0 0 0 6px rgba(46,94,90,.7)}
+  .done-title{font-size:clamp(28px,min(2.8vw,5vh),46px);font-weight:800;letter-spacing:.24em;text-indent:.24em}
+  .done-sub{color:var(--ink2);font-size:clamp(16px,min(1.5vw,2.7vh),24px);line-height:1.65}
+  .center-divider{display:flex;flex-direction:column;align-items:center;gap:1.6vh;padding:.6vh 0;min-height:0}
+  .center-tools{display:flex;flex-direction:column;gap:.7vh}
+  .center-tools .tool-btn{width:52px;height:52px;padding:0;border-radius:50%;font-size:20px;
+    display:flex;align-items:center;justify-content:center}
+  .vs-seal{width:64px;height:64px;border:2.5px solid var(--red);border-radius:14px;color:var(--red);
+    background:rgba(255,250,240,.8);display:flex;align-items:center;justify-content:center;text-align:center;
+    font-size:21px;line-height:1.15;font-weight:800;transform:rotate(-5deg);
+    box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4.5px rgba(178,58,46,.7)}
+  .lead-tag{writing-mode:vertical-rl;letter-spacing:.34em;font-weight:800;color:#8a6420;
+    font-size:clamp(15px,min(1.35vw,2.5vh),22px);padding:.9em .42em;border:1.5px solid rgba(184,134,59,.6);
+    border-radius:999px;background:linear-gradient(180deg,#fdf3d8,#f7e7bd);min-height:7em;
+    display:flex;align-items:center;justify-content:center}
+  .race{flex:1;display:flex;gap:14px;min-height:0}
+  .race-col{display:flex;flex-direction:column;align-items:center;gap:.7vh}
+  .race-col span{font-weight:800;color:var(--ink2);font-size:17px}
+  .race-track{flex:1;width:17px;border-radius:999px;background:rgba(120,95,60,.16);
+    box-shadow:inset 0 1px 4px rgba(84,62,32,.35);display:flex;align-items:flex-end;overflow:hidden}
+  .race-fill{width:100%;height:0;border-radius:999px;transition:height .55s cubic-bezier(.2,.9,.25,1)}
+  .race-fill.left{background:linear-gradient(180deg,#cf6a58,var(--red-dark))}
+  .race-fill.right{background:linear-gradient(180deg,#4a7d76,var(--teal-dark))}
+  @media (orientation:portrait){
+    #screen-quiz .quiz-main{grid-template-columns:1fr;grid-template-rows:1fr auto 1fr}
+    .center-divider{flex-direction:row;justify-content:center;padding:0}
+    .center-tools{flex-direction:row}
+    .center-tools .tool-btn{width:44px;height:44px;font-size:17px}
+    .vs-seal{width:48px;height:48px;font-size:16px}
+    .lead-tag{writing-mode:horizontal-tb;min-height:0;padding:.4em 1em}
+    .race{display:none}
+    .player-panel .q-card{flex-basis:24%}
+    .player-panel .opt{font-size:clamp(17px,4.4vw,24px)}
+  }
+
+
+  /* ---------- 模式切换 / 单人挑战 ---------- */
+
+
+  .single-card{width:min(560px,92vw)}
+  .single-sub{color:var(--ink2);font-size:clamp(16px,min(1.5vw,2.7vh),23px);letter-spacing:.08em}
+  .single-name{width:100%;text-align:center;font-size:clamp(26px,min(2.6vw,4.8vh),42px);font-weight:800;
+    padding:.42em .6em;border-radius:14px;border:2px solid var(--gold);background:rgba(255,250,240,.95);
+    outline:none;color:var(--ink);letter-spacing:.14em;user-select:text;-webkit-user-select:text}
+  .single-name:focus{box-shadow:0 0 0 4px rgba(217,171,85,.4)}
+  .single-card .btn{width:100%}
+  .single-card .btn.small{padding:.4em 1em;font-size:clamp(15px,min(1.35vw,2.4vh),20px);opacity:.85}
+
+  .surname-chip{padding:.85em .4em;border-radius:14px;border:1.5px solid var(--line);
+    background:linear-gradient(180deg,#fffdf6,#f8efdb);color:var(--ink);font-weight:800;
+    font-size:clamp(26px,min(2.6vw,4.8vh),44px);letter-spacing:.1em;transition:transform .07s;
+    font-family:"STKaiti","KaiTi","Noto Serif SC",serif}
+  .surname-chip small{display:block;font-size:.34em;font-weight:700;color:var(--ink2);
+    letter-spacing:.1em;margin-top:.35em;font-family:inherit}
+  .surname-chip:active{transform:scale(.95)}
+  .picker-grid.surnames{grid-template-columns:repeat(auto-fill,minmax(7.2em,1fr))}
+  .start-row{display:flex;gap:.9vw;width:min(640px,96%);align-self:center}
+  .start-row .btn-start{flex:1;width:auto}
+  .btn-start.single{background:linear-gradient(180deg,#3c726b,var(--teal-dark));
+    box-shadow:0 14px 34px rgba(46,94,90,.42),inset 0 1px 0 rgba(255,255,255,.35)}
+  .mode-row{display:flex;gap:.8vw;justify-content:center;margin-top:1.4vh;margin-bottom:1.6vh}
+  .mode-chip{padding:.55em 1.6em;border-radius:999px;border:1.5px solid var(--line);
+    background:rgba(255,250,240,.75);color:var(--ink2);font-weight:800;letter-spacing:.14em;
+    font-size:clamp(17px,min(1.7vw,3.1vh),27px);transition:all .15s}
+  .mode-chip.on{background:linear-gradient(180deg,#fdf3d8,#f2ddab);border-color:var(--gold);
+    color:#7a5a1c;box-shadow:0 8px 22px rgba(184,134,59,.35)}
+  .mode-chip:active{transform:scale(.96)}
+  #screen-start.single .home-grid{grid-template-columns:1fr 1.15fr}
+  #screen-start.single #cardHomeRight{display:none}
+  #screen-quiz .quiz-main.single{grid-template-columns:1fr;justify-items:center}
+  #screen-quiz .quiz-main.single #panelRight,
+  #screen-quiz .quiz-main.single .center-divider{display:none}
+  #screen-quiz .quiz-main.single #panelLeft{width:min(920px,94vw)}
+  #screen-quiz .quiz-main.single .sentence{font-size:clamp(30px,min(3.1vw,5.8vh),56px)}
+  #screen-quiz .quiz-main.single .sentence.long{font-size:clamp(23px,min(2.3vw,4.3vh),42px)}
+  .single-tools{display:none;gap:.7vw;justify-content:center}
+  #screen-quiz .quiz-main.single + .single-tools{display:flex;padding-top:1.1vh}
+  .single-tools .tool-btn{padding:.45em 1.3em}
+  .res-grid.single{grid-template-columns:minmax(0,560px);justify-content:center}
+  @media (orientation:portrait){
+    #screen-start.single .home-grid{grid-template-columns:1fr}
+  }
+
+  /* ---------- 结果页 ---------- */
+  .result-top{text-align:center;padding-top:.6vh}
+  .winner{font-size:clamp(38px,min(4.5vw,8vh),74px);font-weight:800;letter-spacing:.08em;line-height:1.2;color:var(--ink)}
+  .winner.left{color:var(--red-dark)} .winner.right{color:var(--teal-dark)}
+  .res-sub{color:var(--ink2);font-size:clamp(15px,min(1.45vw,2.6vh),23px);margin-top:.6vh;letter-spacing:.3em;text-indent:.3em}
+  .res-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5vw}
+  .res-card{position:relative;overflow:hidden;border-radius:10px;border:1.5px solid var(--line);
+    outline:1px solid rgba(184,134,59,.4);outline-offset:-8px;
+    background:linear-gradient(180deg,#fffdf6,var(--card) 60%,#f7edd6);
+    padding:2.2vh 1.6vw;text-align:center;box-shadow:var(--shadow)}
+  .res-card::before{content:"";position:absolute;top:0;left:0;right:0;height:9px}
+  .res-card.left::before{background:linear-gradient(90deg,var(--red-dark),var(--red))}
+  .res-card.right::before{background:linear-gradient(90deg,var(--teal),var(--teal-dark))}
+  .res-card .pname{font-size:clamp(23px,min(2.3vw,4.2vh),38px);font-weight:800}
+  .res-card.left .pname{color:var(--red-dark)} .res-card.right .pname{color:var(--teal-dark)}
+  .res-card .final{font-size:clamp(50px,min(5.2vw,9.5vh),90px);font-weight:800;line-height:1.12;font-variant-numeric:tabular-nums}
+  .res-card .stats{display:flex;justify-content:center;gap:1.9em;flex-wrap:wrap;color:var(--ink2);font-size:clamp(14px,min(1.3vw,2.4vh),21px)}
+  .res-card .stats b{color:var(--ink);font-size:1.28em}
+  .res-card .stats .fast b{color:var(--red)}
+  .review-title{text-align:center;color:var(--gold);font-weight:800;letter-spacing:.55em;text-indent:.55em;font-size:clamp(15px,min(1.35vw,2.4vh),22px)}
+  .review{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;width:min(1180px,100%);margin:0 auto;
+    background:rgba(255,250,240,.82);border:1.5px solid var(--line);border-radius:10px;padding:1.2vh 1.5vw}
+  .rv{display:flex;gap:1em;align-items:baseline;padding:.85vh 0;font-size:clamp(15px,min(1.35vw,2.4vh),22px);line-height:1.42}
+  .rv + .rv{border-top:1px dashed rgba(160,135,95,.5)}
+  .rv .s{font-weight:700}
+  .rv .s b{color:var(--red)}
+  .rv .a{color:var(--green);font-weight:700}
+  .rv .who{margin-left:auto;flex:0 0 auto;color:var(--ink2);font-size:.85em}
+  .all-correct{text-align:center;padding:2vh;font-size:clamp(18px,min(1.75vw,3.2vh),27px);font-weight:800;color:var(--green)}
+  .result-btns{display:flex;gap:1vw;justify-content:center;flex-wrap:wrap}
+  .btn{padding:.56em 1.6em;border-radius:999px;font-size:clamp(19px,min(1.95vw,3.6vh),31px);font-weight:800;letter-spacing:.22em;text-indent:.22em;
+    border:1.5px solid var(--line);transition:transform .08s}
+  .btn:active{transform:scale(.965)}
+  .btn-ghost{background:rgba(255,250,240,.9);color:var(--ink2)}
+  .btn-gold{background:linear-gradient(180deg,#fdf3d8,#f3dfae);border-color:var(--gold);color:#7a5a1c}
+  .btn-primary{background:linear-gradient(180deg,#c2453a,var(--red-dark));border-color:transparent;color:#fff8ee;
+    box-shadow:0 12px 30px rgba(143,42,32,.36),inset 0 1px 0 rgba(255,255,255,.45)}
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+  .confetti i{position:absolute;top:-4vh;width:10px;height:16px;border-radius:3px;opacity:0;animation:fall linear forwards}
+  @keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:.15;transform:translateY(112vh) rotate(680deg)}}
+
+  /* ---------- 排行榜 ---------- */
+  .lb-top{text-align:center}
+  .lb-title{font-size:clamp(34px,min(4vw,7vh),62px);font-weight:800;letter-spacing:.3em;text-indent:.3em;color:var(--ink)}
+  .lb-title em{font-style:normal;color:var(--red)}
+  .lb-sub{color:var(--ink2);font-size:clamp(13px,min(1.2vw,2.1vh),19px);letter-spacing:.24em;text-indent:.24em;margin-top:.6vh}
+  .lb-tabs{display:flex;gap:.7vw;justify-content:center}
+  .lb-wrap{flex:1;min-height:0;width:min(1240px,100%);margin:0 auto;display:flex;flex-direction:column;
+    background:linear-gradient(180deg,#fffdf6,var(--card) 60%,#f7edd6);
+    border:1.5px solid var(--line);outline:1px solid rgba(184,134,59,.45);outline-offset:-9px;
+    border-radius:10px;box-shadow:var(--shadow);padding:2vh 1.8vw;overflow:hidden}
+  .lb-head,.lb-row{display:grid;grid-template-columns:5.2em 1.5fr .8fr .9fr .9fr 1.25fr 1fr;gap:.6em;align-items:center}
+  .lb-head{color:var(--gold);font-weight:800;letter-spacing:.18em;font-size:clamp(13px,min(1.2vw,2.1vh),19px);
+    padding-bottom:1vh;border-bottom:2px solid rgba(184,134,59,.5);text-align:center}
+  .lb-head .l,.lb-row .l{text-align:left}
+  .lb-list{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y}
+  .lb-row{padding:1.05vh .4em;font-size:clamp(17px,min(1.65vw,3vh),28px);text-align:center;border-bottom:1px dashed rgba(160,135,95,.45)}
+  .lb-row .rank{width:1.9em;height:1.9em;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:800;background:rgba(120,95,60,.14);color:var(--ink2);font-size:.92em}
+  .lb-row.top1 .rank{background:radial-gradient(circle at 34% 28%,#f4d07a,var(--gold) 62%,#8a6420);color:#fffaf0;
+    box-shadow:0 6px 16px rgba(184,134,59,.5)}
+  .lb-row.top2 .rank{background:radial-gradient(circle at 34% 28%,#e8e8ec,#b9bcc4 62%,#8b8f99);color:#fff}
+  .lb-row.top3 .rank{background:radial-gradient(circle at 34% 28%,#e0aa7e,#b97e4e 62%,#8a5a30);color:#fff}
+  .lb-row .lb-name{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lb-row.top1 .lb-name{color:var(--red-dark);font-size:1.14em}
+  .lb-row .fast{color:var(--red);font-weight:800;font-variant-numeric:tabular-nums}
+  .lb-row .num{font-variant-numeric:tabular-nums;font-weight:700}
+  .lb-empty{text-align:center;padding:6vh 2vw;color:var(--ink2);font-size:clamp(18px,min(1.8vw,3.2vh),28px);line-height:1.7}
+  .lb-btns{display:flex;gap:1vw;justify-content:center;flex-wrap:wrap}
+
+
+  .pick-btn{position:relative;z-index:1;padding:.5em 1.3em;border-radius:999px;border:1.5px solid var(--gold);
+    background:linear-gradient(180deg,#fdf3d8,#f7e7bd);color:#7a5a1c;font-weight:800;
+    font-size:clamp(15px,min(1.4vw,2.5vh),22px);letter-spacing:.16em;transition:transform .08s}
+  .pick-btn:active{transform:scale(.95)}
+  .picker-card{background:linear-gradient(180deg,#fffdf6,var(--card));border-radius:14px;border:1.5px solid var(--line);
+    outline:1px solid rgba(184,134,59,.45);outline-offset:-8px;box-shadow:var(--shadow);
+    width:min(1180px,94vw);max-height:92dvh;padding:2.6vh 2vw;display:flex;flex-direction:column;gap:1.6vh}
+  .picker-head{display:flex;align-items:center;justify-content:space-between;gap:1em}
+  .picker-title{font-size:clamp(24px,min(2.6vw,4.6vh),40px);font-weight:800;letter-spacing:.2em}
+  .picker-title.left{color:var(--red-dark)} .picker-title.right{color:var(--teal-dark)}
+  .picker-tools{display:flex;gap:.7vw;flex-wrap:wrap}
+  .picker-search{flex:1;min-width:180px;font-size:clamp(16px,min(1.5vw,2.7vh),23px);padding:.5em .9em;border-radius:999px;
+    border:1.5px solid var(--line);background:rgba(255,250,240,.9);outline:none;color:var(--ink);
+    user-select:text;-webkit-user-select:text}
+  .picker-search:focus{border-color:var(--gold)}
+  .picker-grid{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:.8vh .7vw;padding:.4vh .2vw}
+  .name-chip{padding:.72em .5em;border-radius:12px;border:1.5px solid var(--line);
+    background:linear-gradient(180deg,#fffdf6,#f8efdb);color:var(--ink);font-weight:800;
+    font-size:clamp(18px,min(1.7vw,3vh),27px);letter-spacing:.12em;transition:transform .07s}
+  .name-chip small{display:block;font-size:.52em;font-weight:700;color:var(--ink2);letter-spacing:0;margin-top:.3em}
+  .name-chip:active{transform:scale(.96)}
+  .name-chip.taken{opacity:.38;pointer-events:none}
+  .picker-add{display:flex;gap:.7vw;align-items:center;border-top:1px dashed rgba(160,135,95,.6);padding-top:1.6vh;flex-wrap:wrap}
+  .picker-add .add-label{font-weight:800;color:var(--ink2);letter-spacing:.14em;font-size:clamp(15px,min(1.35vw,2.4vh),21px)}
+  .picker-add input{flex:1;min-width:160px;font-size:clamp(17px,min(1.6vw,2.9vh),25px);font-weight:700;padding:.5em .9em;
+    border-radius:999px;border:1.5px solid var(--line);background:rgba(255,250,240,.95);outline:none;color:var(--ink);
+    user-select:text;-webkit-user-select:text}
+  .picker-add input:focus{border-color:var(--gold)}
+
+  /* ---------- 暂停 ---------- */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(46,42,35,.55);backdrop-filter:blur(5px);z-index:50;align-items:center;justify-content:center}
+  .overlay.show{display:flex}
+  .pause-card{background:linear-gradient(180deg,#fffdf6,var(--card));border-radius:14px;border:1.5px solid var(--line);
+    outline:1px solid rgba(184,134,59,.45);outline-offset:-8px;box-shadow:var(--shadow);
+    padding:4vh 3.5vw;text-align:center;display:flex;flex-direction:column;gap:2vh;align-items:center}
+  .pause-card h2{font-size:clamp(30px,min(3.3vw,6vh),52px);letter-spacing:.4em;text-indent:.4em}
+  .pause-card .btn{width:100%}
+
+  /* 竖屏（手机预览）兜底 */
+  @media (orientation:portrait){
+    #screen-start{overflow-y:auto;touch-action:pan-y}
+    .home-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto auto;flex:none}
+    .home-center{grid-column:1/-1;order:3}
+    .player-card{padding:2.2vh 3vw}
+    .quiz-head{grid-template-columns:1fr 1fr}
+    .head-center{grid-column:1/-1;order:3}
+    .quiz-main{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}
+    .q-wrap{grid-column:1/-1;order:-1}
+    .sentence{font-size:clamp(26px,6.4vw,42px)}
+    .opt{font-size:clamp(18px,4.6vw,27px);padding:1vh 3vw}
+    .lb-head,.lb-row{grid-template-columns:3.4em 1.4fr .75fr .85fr 1.2fr}
+    .lb-hide{display:none}
+  }
+
+  /* ---------- 视觉审查修正 ---------- */
+  :root{--ink2:#57493a}
+  .subtitle{font-size:clamp(15px,min(1.45vw,2.5vh),23px);font-weight:700}
+  .player-card .stand{font-size:clamp(15px,min(1.3vw,2.3vh),21px);font-weight:700}
+  .home-hint{color:var(--ink2);font-size:clamp(13px,min(1.15vw,2vh),18px);font-weight:600}
+  .rule-row>span{color:#8a6420;font-weight:800;letter-spacing:.18em;flex:0 0 auto}
+  .rule-row + .rule-row{border-top:1.5px dashed rgba(160,135,95,.75)}
+  .btn-random{width:min(440px,80%);opacity:.94}
+  .start-row{width:min(720px,98%)}
+  .start-row .btn-start{white-space:nowrap;letter-spacing:.1em;text-indent:0;
+    font-size:clamp(22px,min(2.3vw,4.2vh),38px);padding:.62em .4em}
+  .q-card.pop-in{animation:qIn .18s ease-out}
+  @keyframes qIn{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .opt{animation:none}
+  .timer-bar{height:14px}
+  .timer-fill.danger{animation:timerPulse .45s ease-in-out infinite alternate}
+  @keyframes timerPulse{from{filter:brightness(1)}to{filter:brightness(1.45)}}
+  .timer-num.danger{color:var(--red);transform:scale(1.18)}
+  .timer-num{display:inline-block;transition:transform .15s}
+  .lead-tag{writing-mode:horizontal-tb;letter-spacing:.08em;text-align:center;line-height:1.45;
+    min-height:0;width:88px;padding:.55em .3em;font-size:clamp(16px,min(1.5vw,2.7vh),24px)}
+  .race-track{width:23px}
+  .race-col span{font-size:20px;color:var(--ink)}
+  .player-panel .feedback{min-height:6.4vh}
+  .panel-head .meta{font-size:clamp(14px,min(1.25vw,2.3vh),20px);font-weight:700}
+  .progress-row{color:var(--ink)}
+  #screen-quiz .quiz-main.single #panelLeft{width:min(1120px,95vw)}
+  #screen-quiz .quiz-main.single .opt{font-size:clamp(24px,min(2.4vw,4.4vh),42px)}
+  .res-grid.single{grid-template-columns:minmax(0,760px)}
+  .res-card .stats{font-size:clamp(17px,min(1.6vw,2.9vh),26px);color:var(--ink);font-weight:600}
+  .lb-row{padding:1.25vh .4em;font-size:clamp(19px,min(1.85vw,3.4vh),32px)}
+  .lb-row.top1{background:linear-gradient(90deg,rgba(244,208,122,.4),rgba(244,208,122,.12));
+    border-radius:12px;border-bottom:none}
+  .lb-row.top1 .lb-name{font-size:1.22em}
+  .name-chip{padding:.9em .5em;min-height:64px}
+  #btnLbClear{opacity:.75;font-size:.86em}
+
+  /* ---------- 审查残留修正 ---------- */
+  .picker-card{gap:1.1vh;padding:2vh 1.6vw}
+  .surname-chip{padding:.42em .3em;font-size:clamp(24px,min(2.1vw,3.9vh),37px)}
+  .surname-chip small{margin-top:.18em}
+  .picker-grid.surnames{gap:.7vh .6vw;align-content:start}
+  .lead-tag{width:92px;font-size:clamp(17px,min(1.6vw,2.9vh),25px);line-height:1.4;padding:.5em .2em}
+  #screen-quiz .quiz-main.single #panelLeft{width:min(1400px,96vw)}
+  #screen-quiz .quiz-main.single .opt{justify-content:center}
+
+  .lead-tag{width:92px;border-radius:18px;letter-spacing:0;font-size:20px;white-space:nowrap}
+  .race{flex:0 0 30vh;min-height:190px}
+  .race-col{height:100%}
+  .race-track{height:100%;flex:none}
+
+  .race-track{position:relative}
+  .race-fill{position:absolute;left:0;right:0;bottom:0;width:auto}
+</style>
+</head>
+<body>
+
+<!-- 首页 -->
+<section class="screen active" id="screen-start">
+  <div class="home-top">
+    <div><span class="seal serif">文言<br>实词</span><span class="title serif">重点字词 <span class="vs">双人</span><em>对战</em></span></div>
+    <div class="subtitle">教材 · 200 个重点实词 · 教室白板版</div>
+  </div>
+  <div class="home-grid">
+    <div class="player-card left" data-char="甲" id="cardHomeLeft">
+      <div class="side-tag" id="tagLeft">左 方</div>
+      <div class="big-char serif">甲</div>
+      <input class="name-input" id="nameLeft" maxlength="8" value="红方" aria-label="左方名字">
+      <button class="pick-btn" id="pickLeft">👆 点选选手</button>
+      <div class="stand" id="standLeft">站在白板左侧，答左边的题</div>
+    </div>
+    <div class="home-center">
+      <div class="rule">
+        <h3 id="ruleTitle">对 战 规 则</h3>
+        <div class="rule-row"><span>玩法</span><b id="rulePlay">同套题各自答，互不影响</b></div>
+        <div class="rule-row"><span>计分</span><b>答对 10 分 + 速度奖励（最高 +10）</b></div>
+        <div class="rule-row"><span id="ruleWinLabel">胜负</span><b id="ruleWin">比总分，同分比总用时</b></div>
+        <div class="rule-row"><span>每题限时</span><b class="t">4 秒</b></div>
+        <div class="rule-row" id="ruleAntiCopy"><span>防抄</span><b>左右选项顺序不同</b></div>
+      </div>
+      <div>
+        <div class="pick-label">题 量</div>
+        <div class="chip-row" id="countPick">
+          <button class="chip" data-n="10">10 题</button>
+          <button class="chip on" data-n="20">20 题</button>
+          <button class="chip" data-n="30">30 题</button>
+          <button class="chip" data-n="50">50 题</button>
+        </div>
+      </div>
+      <button class="btn-random" id="btnRandomBoth">🎲 一键随机选人</button>
+      <div class="start-row">
+        <button class="btn-start duo" id="btnStartDuo">⚔ 双 人 对 战</button>
+        <button class="btn-start single" id="btnStartSingle">🎯 单 人 挑 战</button>
+      </div>
+      <div class="tool-row">
+        <button class="tool-btn" id="btnFullHome">⛶ 全屏</button>
+        <button class="tool-btn" id="btnSoundHome">🔊 音效开</button>
+        <button class="tool-btn gold" id="btnLbHome">🏆 排行榜</button>
+      </div>
+      <div class="home-hint" id="homeHint">触屏直接点；键盘备用：左方 1/2/3，右方 7/8/9</div>
+    </div>
+    <div class="player-card right" data-char="乙" id="cardHomeRight">
+      <div class="side-tag">右 方</div>
+      <div class="big-char serif">乙</div>
+      <input class="name-input" id="nameRight" maxlength="8" value="蓝方" aria-label="右方名字">
+      <button class="pick-btn" id="pickRight">👆 点选选手</button>
+      <div class="stand">站在白板右侧，答右边的题</div>
+    </div>
+  </div>
+</section>
+
+<!-- 答题页 -->
+<section class="screen" id="screen-quiz">
+  <div class="quiz-main">
+    <div class="player-panel left" id="panelLeft">
+      <div class="panel-head">
+        <div class="who"><div class="pname" id="pnameLeft">选手</div><div class="meta" id="metaLeft">答对 0 · 连对 0</div></div>
+        <div class="pscore" id="scoreLeft">0</div>
+      </div>
+      <div class="progress-row"><span><span id="sideLabelLeft">甲 · </span>第 <b id="qIdxLeft">1</b> / <span class="qTotal">20</span> 题</span><span class="timer-num" id="timerNumLeft">4.0 秒</span></div>
+      <div class="timer-bar"><div class="timer-fill" id="timerFillLeft"></div></div>
+      <div class="q-card" id="qCardLeft">
+        <div class="source" id="sourceLeft">《出处》</div>
+        <div class="sentence serif" id="sentenceLeft"></div>
+        <div class="ask">加点字词的意思是？</div>
+      </div>
+      <div class="options" id="optionsLeft"></div>
+      <div class="feedback" id="feedbackLeft">点自己这边的选项作答</div>
+      <div class="done-veil" id="doneLeft"><div class="done-seal serif">完</div><div class="done-title">已答完</div><div class="done-sub" id="doneSubLeft"></div></div>
+    </div>
+    <div class="center-divider">
+      <div class="center-tools">
+        <button class="tool-btn" id="btnPause">⏸</button>
+        <button class="tool-btn" id="btnFullQuiz">⛶</button>
+        <button class="tool-btn" id="btnSoundQuiz">🔊</button>
+      </div>
+      <div class="vs-seal serif">对<br>决</div>
+      <div class="lead-tag" id="leadTag">势均力敌</div>
+      <div class="race">
+        <div class="race-col"><div class="race-track"><div class="race-fill left" id="raceLeft"></div></div><span>甲</span></div>
+        <div class="race-col"><div class="race-track"><div class="race-fill right" id="raceRight"></div></div><span>乙</span></div>
+      </div>
+    </div>
+    <div class="player-panel right" id="panelRight">
+      <div class="panel-head">
+        <div class="who"><div class="pname" id="pnameRight">选手</div><div class="meta" id="metaRight">答对 0 · 连对 0</div></div>
+        <div class="pscore" id="scoreRight">0</div>
+      </div>
+      <div class="progress-row"><span>乙 · 第 <b id="qIdxRight">1</b> / <span class="qTotal">20</span> 题</span><span class="timer-num" id="timerNumRight">4.0 秒</span></div>
+      <div class="timer-bar"><div class="timer-fill" id="timerFillRight"></div></div>
+      <div class="q-card" id="qCardRight">
+        <div class="source" id="sourceRight">《出处》</div>
+        <div class="sentence serif" id="sentenceRight"></div>
+        <div class="ask">加点字词的意思是？</div>
+      </div>
+      <div class="options" id="optionsRight"></div>
+      <div class="feedback" id="feedbackRight">点自己这边的选项作答</div>
+      <div class="done-veil" id="doneRight"><div class="done-seal serif">完</div><div class="done-title">已答完</div><div class="done-sub" id="doneSubRight"></div></div>
+    </div>
+  </div>
+  <div class="single-tools">
+    <button class="tool-btn" id="btnPauseSingle">⏸ 暂停</button>
+    <button class="tool-btn" id="btnFullSingle">⛶ 全屏</button>
+    <button class="tool-btn" id="btnSoundSingle">🔊</button>
+  </div>
+</section>
+
+<!-- 结果页 -->
+<section class="screen" id="screen-result">
+  <div class="result-top">
+    <div class="winner serif" id="winner">红方 获胜！</div>
+    <div class="res-sub" id="resSub"></div>
+  </div>
+  <div class="res-grid">
+    <div class="res-card left" id="resCardLeft">
+      <div class="pname" id="resNameLeft">红方</div>
+      <div class="final" id="resScoreLeft">0</div>
+      <div class="stats"><span>答对 <b id="resRightLeft">0</b></span><span>出手 <b id="resTryLeft">0</b></span><span>最高连对 <b id="resComboLeft">0</b></span><span class="fast">最快 <b id="resFastLeft">—</b></span><span>总用时 <b id="resTimeLeft">—</b></span></div>
+    </div>
+    <div class="res-card right" id="resCardRight">
+      <div class="pname" id="resNameRight">蓝方</div>
+      <div class="final" id="resScoreRight">0</div>
+      <div class="stats"><span>答对 <b id="resRightRight">0</b></span><span>出手 <b id="resTryRight">0</b></span><span>最高连对 <b id="resComboRight">0</b></span><span class="fast">最快 <b id="resFastRight">—</b></span><span>总用时 <b id="resTimeRight">—</b></span></div>
+    </div>
+  </div>
+  <div class="review-title">错 题 回 顾</div>
+  <div class="review" id="review"></div>
+  <div class="result-btns">
+    <button class="btn btn-ghost" id="btnHome">返回首页</button>
+    <button class="btn btn-gold" id="btnLbResult">排行榜</button>
+    <button class="btn btn-primary" id="btnAgain">再赛一局</button>
+  </div>
+</section>
+
+
+<!-- 排行榜 -->
+<section class="screen" id="screen-leaderboard">
+  <div class="lb-top">
+    <div class="lb-title serif">英 雄 <em>榜</em></div>
+    <div class="lb-sub">打完一局自动上榜 · ☁ 云端同步，所有设备同一张榜</div>
+  </div>
+  <div class="lb-tabs chip-row" id="lbTabs">
+    <button class="chip on" data-mode="overall">综合榜</button>
+    <button class="chip" data-mode="speed">⚡ 速度榜</button>
+    <button class="chip" data-mode="score">得分榜</button>
+  </div>
+  <div class="lb-wrap">
+    <div class="lb-head">
+      <span>名次</span><span class="l">姓名</span><span>胜场</span><span class="lb-hide">场次</span>
+      <span>总分</span><span>⚡ 最快一题</span><span class="lb-hide">最高连对</span>
+    </div>
+    <div class="lb-list" id="lbList"></div>
+  </div>
+  <div class="lb-btns">
+    <button class="btn btn-ghost" id="btnLbClear">重置榜单</button>
+    <button class="btn btn-primary" id="btnLbBack">返回</button>
+  </div>
+</section>
+
+<div class="confetti" id="confetti"></div>
+
+
+<!-- 选人 -->
+<div class="overlay" id="pickerOverlay">
+  <div class="picker-card">
+    <div class="picker-head">
+      <div style="display:flex;align-items:center;gap:.7vw">
+        <button class="tool-btn" id="btnPickerBack" style="display:none">← 选姓</button>
+        <div class="picker-title serif" id="pickerTitle">选择选手</div>
+      </div>
+      <div class="picker-tools">
+        <button class="tool-btn gold" id="btnRandomPick">🎲 随机抽一位</button>
+        <button class="tool-btn" id="btnPickerClose">✕ 关闭</button>
+      </div>
+    </div>
+    <input class="picker-search" id="pickerSearch" placeholder="🔍 输入姓名查找…" maxlength="8">
+    <div class="picker-grid" id="pickerGrid"></div>
+    <div class="picker-add">
+      <span class="add-label">名单里没有？</span>
+      <input id="newNameInput" placeholder="输入新姓名" maxlength="8">
+      <button class="tool-btn gold" id="btnAddName">＋ 新增并选中</button>
+      <button class="tool-btn" id="btnPickerSkip" style="display:none">跳过，不记名</button>
+    </div>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<!-- 重置榜单确认 -->
+<div class="overlay" id="resetOverlay">
+  <div class="pause-card single-card">
+    <h2 class="serif">重置榜单？</h2>
+    <div class="single-sub">云端所有成绩清零，所有设备同步生效<br>学生名单保留，此操作不能撤销</div>
+    <button class="btn btn-primary" id="btnResetYes">确定清零</button>
+    <button class="btn btn-ghost" id="btnResetNo">取消</button>
+  </div>
+</div>
+
+<div class="overlay" id="pauseOverlay">
+  <div class="pause-card">
+    <h2 class="serif">已暂停</h2>
+    <button class="btn btn-primary" id="btnResume">继续比赛</button>
+    <button class="btn btn-ghost" id="btnSkip">跳过本题</button>
+    <button class="btn btn-ghost" id="btnQuit">结束比赛</button>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [{"id":1,"sentence":"人生几何","word":"几何","source":"短歌行","answer":"多少","options":["多少","何时","几许"]},{"id":2,"sentence":"势拔五岳掩赤城","word":"拔","source":"梦游天姥吟留别","answer":"超出","options":["超出","拔出","挺拔"]},{"id":3,"sentence":"因为长句","word":"因为","source":"琵琶行并序","answer":"于是创作","options":["于是创作","由于","因此"]},{"id":4,"sentence":"铁骑突出刀枪鸣","word":"突出","source":"琵琶行并序","answer":"突然冲出","options":["突然冲出","凸出","杰出"]},{"id":5,"sentence":"暮去朝来颜色故","word":"颜色","source":"琵琶行并序","answer":"容貌","options":["容貌","色彩","神色"]},{"id":6,"sentence":"日参省乎己","word":"参省","source":"荀子·劝学","answer":"检验","options":["检验","参悟","探求"]},{"id":7,"sentence":"而绝江河","word":"绝","source":"荀子·劝学","answer":"横渡","options":["横渡","断绝","极点"]},{"id":8,"sentence":"善假于物也","word":"假","source":"荀子·劝学","answer":"利用","options":["利用","虚假","假如"]},{"id":9,"sentence":"君子博学而日参省乎己","word":"博学","source":"荀子·劝学","answer":"广泛学习","options":["广泛学习","学识渊博","博学多才"]},{"id":10,"sentence":"蚓无爪牙之利","word":"爪牙","source":"荀子·劝学","answer":"爪子和牙齿","options":["爪子和牙齿","帮凶","党羽"]},{"id":11,"sentence":"无长无少","word":"无","source":"师说","answer":"无论","options":["无论","没有","不"]},{"id":12,"sentence":"六艺经传皆通习之","word":"通","source":"师说","answer":"全面","options":["全面","通晓","畅通"]},{"id":13,"sentence":"古之学者必有师","word":"学者","source":"师说","answer":"求学的人","options":["求学的人","有学问的人","专家"]},{"id":14,"sentence":"今之众人，其下圣人也亦远矣","word":"众人","source":"师说","answer":"一般人","options":["一般人","大家","大众"]},{"id":15,"sentence":"小学而大遗","word":"小学","source":"师说","answer":"小的方面学习","options":["小的方面学习","儿童教育","学校"]},{"id":16,"sentence":"举酒属客","word":"属","source":"赤壁赋","answer":"劝请","options":["劝请","隶属","类"]},{"id":17,"sentence":"横槊赋诗","word":"赋","source":"赤壁赋","answer":"吟","options":["吟","赋予","赋税"]},{"id":18,"sentence":"而卒莫消长也","word":"卒","source":"赤壁赋","answer":"终究","options":["终究","士兵","死亡"]},{"id":19,"sentence":"白露横江","word":"白露","source":"赤壁赋","answer":"白茫茫的水汽","options":["白茫茫的水汽","节气名","露水"]},{"id":20,"sentence":"望美人兮天一方","word":"美人","source":"赤壁赋","answer":"所思慕的人","options":["所思慕的人","美丽女子","君王"]},{"id":21,"sentence":"自京师乘风雪","word":"乘","source":"登泰山记","answer":"冒","options":["冒","乘坐","趁着"]},{"id":22,"sentence":"苍山负雪","word":"负","source":"登泰山记","answer":"背","options":["背","辜负","依靠"]},{"id":23,"sentence":"多平方，少圜","word":"平方","source":"登泰山记","answer":"平的和方形的","options":["平的和方形的","面积单位","正方形"]},{"id":24,"sentence":"因之以饥馑","word":"因","source":"子路、曾皙、冉有、公西华侍坐","answer":"接续","options":["接续","因为","凭借"]},{"id":25,"sentence":"异乎三子者之撰","word":"撰","source":"子路、曾皙、冉有、公西华侍坐","answer":"才能","options":["才能","撰写","著作"]},{"id":26,"sentence":"吾与点也","word":"与","source":"子路、曾皙、冉有、公西华侍坐","answer":"赞成","options":["赞成","和","参与"]},{"id":27,"sentence":"百姓皆以王为爱也","word":"爱","source":"齐桓晋文之事","answer":"吝惜，舍不得","options":["吝惜，舍不得","喜爱","爱护"]},{"id":28,"sentence":"则牛羊何择焉","word":"择","source":"齐桓晋文之事","answer":"区别","options":["区别","选择","挑选"]},{"id":29,"sentence":"刑于寡妻","word":"刑","source":"齐桓晋文之事","answer":"同“型”，做榜样","options":["同“型”，做榜样","刑罚","刑法"]},{"id":30,"sentence":"罔民而可为也","word":"罔","source":"齐桓晋文之事","answer":"同“网”，张网捕捉，比喻陷害","options":["同“网”，张网捕捉，比喻陷害","欺骗","没有"]},{"id":31,"sentence":"凶年不免于死亡","word":"凶","source":"齐桓晋文之事","answer":"收成不好","options":["收成不好","凶恶","凶险"]},{"id":32,"sentence":"奚暇治礼义哉","word":"治","source":"齐桓晋文之事","answer":"讲求","options":["讲求","治理","治疗"]},{"id":33,"sentence":"不推恩无以保妻子","word":"妻子","source":"齐桓晋文之事","answer":"妻子儿女","options":["妻子儿女","配偶","妻妾"]},{"id":34,"sentence":"莅中国而抚四夷也","word":"中国","source":"齐桓晋文之事","answer":"中原地区","options":["中原地区","国家","京城"]},{"id":35,"sentence":"批大郤，导大窾","word":"批","source":"庖丁解牛","answer":"击","options":["击","批评","批示"]},{"id":36,"sentence":"族庖月更刀","word":"族","source":"庖丁解牛","answer":"众","options":["众","家族","民族"]},{"id":37,"sentence":"虽然，每至于族","word":"虽然","source":"庖丁解牛","answer":"虽然这样","options":["虽然这样","尽管","即使"]},{"id":38,"sentence":"焉用亡郑以陪邻","word":"陪","source":"烛之武退秦师","answer":"增加","options":["增加","陪伴","陪同"]},{"id":39,"sentence":"何厌之有","word":"厌","source":"烛之武退秦师","answer":"满足","options":["满足","讨厌","厌倦"]},{"id":40,"sentence":"阙秦以利晋","word":"阙","source":"烛之武退秦师","answer":"侵损，削减","options":["侵损，削减","宫殿","空缺"]},{"id":41,"sentence":"因人之力而敝之","word":"因","source":"烛之武退秦师","answer":"依靠","options":["依靠","因为","于是"]},{"id":42,"sentence":"以乱易整，不武","word":"武","source":"烛之武退秦师","answer":"使用武力时所应遵守的道义准则","options":["使用武力时所应遵守的道义准则","武力","勇武"]},{"id":43,"sentence":"行李之往来","word":"行李","source":"烛之武退秦师","answer":"外交使者","options":["外交使者","出行包裹","行装"]},{"id":44,"sentence":"若舍郑以为东道主","word":"东道主","source":"烛之武退秦师","answer":"东方道路上(招待过客)的主人","options":["东方道路上(招待过客)的主人","主人","东家"]},{"id":45,"sentence":"距关，毋内诸侯","word":"距","source":"鸿门宴","answer":"同“拒”，据守","options":["同“拒”，据守","距离","拒绝"]},{"id":46,"sentence":"故遣将守关者","word":"故","source":"鸿门宴","answer":"特意","options":["特意","所以","旧"]},{"id":47,"sentence":"大礼不辞小让","word":"让","source":"鸿门宴","answer":"责备","options":["责备","谦让","退让"]},{"id":48,"sentence":"沛公不胜杯杓","word":"胜","source":"鸿门宴","answer":"承受","options":["承受","胜利","优美"]},{"id":49,"sentence":"沛公则置车骑","word":"置","source":"鸿门宴","answer":"放弃，丢下","options":["放弃，丢下","放置","设置"]},{"id":50,"sentence":"约为婚姻","word":"婚姻","source":"鸿门宴","answer":"亲家，有婚姻关系的亲戚","options":["亲家，有婚姻关系的亲戚","结婚","婚礼"]},{"id":51,"sentence":"备他盗之出入与非常也","word":"非常","source":"鸿门宴","answer":"意外的变故","options":["意外的变故","很，十分","不寻常"]},{"id":52,"sentence":"功施到今","word":"施","source":"谏逐客书","answer":"延续","options":["延续","施加","施行"]},{"id":53,"sentence":"是以太山不让土壤，故能成其大；河海不择细流，故能就其深","word":"让","source":"谏逐客书","answer":"辞让，拒绝","options":["辞让，拒绝","谦让","退让"]},{"id":54,"sentence":"却宾客以业诸侯","word":"却","source":"谏逐客书","answer":"贵族的门客、策士","options":["贵族的门客、策士","后退","但是"]},{"id":55,"sentence":"此所谓“藉寇兵而赍盗粮”者也","word":"藉","source":"谏逐客书","answer":"同‘借’","options":["同‘借’","凭借","狼藉"]},{"id":56,"sentence":"假此科敛丁口","word":"科敛","source":"促织","answer":"摊派，征收","options":["摊派，征收","科目","收敛"]},{"id":57,"sentence":"无毫发爽","word":"爽","source":"促织","answer":"差错","options":["差错","爽快","凉爽"]},{"id":58,"sentence":"虽连城拱璧不啻也","word":"不啻","source":"促织","answer":"比","options":["比","不只","不止"]},{"id":59,"sentence":"径造庐访成","word":"造","source":"促织","answer":"到","options":["到","制造","造访"]},{"id":60,"sentence":"细疏其能","word":"疏","source":"促织","answer":"陈述","options":["陈述","疏远","稀疏"]},{"id":61,"sentence":"又嘱学使俾入邑庠","word":"俾","source":"促织","answer":"使","options":["使","使唤","裨益"]},{"id":62,"sentence":"人君当神器之重","word":"当","source":"谏太宗十思疏","answer":"主持，掌握","options":["主持，掌握","应当","当作"]},{"id":63,"sentence":"承天景命","word":"景","source":"谏太宗十思疏","answer":"大","options":["大","景色","敬仰"]},{"id":64,"sentence":"则纵情以傲物","word":"傲物","source":"谏太宗十思疏","answer":"人","options":["人","傲慢的物品","傲视"]},{"id":65,"sentence":"虽董之以严刑","word":"董","source":"谏太宗十思疏","answer":"督察","options":["督察","董事","监督"]},{"id":66,"sentence":"忧懈怠则思慎始而敬终","word":"敬","source":"谏太宗十思疏","answer":"慎","options":["慎","尊敬","敬重"]},{"id":67,"sentence":"简能而任之","word":"简","source":"谏太宗十思疏","answer":"选拔","options":["选拔","简单","简化"]},{"id":68,"sentence":"辟邪说，难壬人","word":"辟","source":"答司马谏议书","answer":"批驳","options":["批驳","开辟","避开"]},{"id":69,"sentence":"胥怨者民也","word":"胥","source":"答司马谏议书","answer":"相互","options":["相互","小吏","全部"]},{"id":70,"sentence":"盘庚不为怨者故改其度","word":"度","source":"答司马谏议书","answer":"计划","options":["计划","度量","法度"]},{"id":71,"sentence":"骊山北构而西折，直走咸阳","word":"构","source":"阿房宫赋","answer":"建","options":["建","构造","构思"]},{"id":72,"sentence":"日益骄固","word":"骄","source":"阿房宫赋","answer":"骄横","options":["骄横","骄傲","骄阳"]},{"id":73,"sentence":"而气候不齐","word":"气候","source":"阿房宫赋","answer":"天气","options":["天气","气候条件","气温"]},{"id":74,"sentence":"齐楚之精英","word":"精英","source":"阿房宫赋","answer":"金玉珍宝等物","options":["金玉珍宝等物","优秀人才","精华"]},{"id":75,"sentence":"可怜焦土","word":"可怜","source":"阿房宫赋","answer":"可惜","options":["可惜","怜悯","可爱"]},{"id":76,"sentence":"思厥先祖父","word":"厥","source":"六国论","answer":"相当于“其”","options":["相当于“其”","昏厥","其"]},{"id":77,"sentence":"故不战而强弱胜负已判矣","word":"判","source":"六国论","answer":"决定，确定","options":["决定，确定","判断","判决"]},{"id":78,"sentence":"与嬴而不助五国也","word":"与","source":"六国论","answer":"亲附，亲近","options":["亲附，亲近","和","给予"]},{"id":79,"sentence":"可谓智力孤危","word":"智力","source":"六国论","answer":"智谋和力量","options":["智谋和力量","智商","智慧"]},{"id":80,"sentence":"其实百倍","word":"其实","source":"六国论","answer":"它的实际数量","options":["它的实际数量","实际上","实在"]},{"id":81,"sentence":"下而从六国破亡之故事","word":"故事","source":"六国论","answer":"旧事","options":["旧事","小说故事","事故"]},{"id":82,"sentence":"敏于事而慎于言，就有道而正焉","word":"敏","source":"〈论语〉十二章","answer":"勤勉","options":["勤勉","敏捷","聪敏"]},{"id":83,"sentence":"文胜质则史","word":"文","source":"〈论语〉十二章","answer":"华美，文采","options":["华美，文采","文字","文章"]},{"id":84,"sentence":"天下归仁焉","word":"归","source":"〈论语〉十二章","answer":"称赞，称许","options":["称赞，称许","归顺","回归"]},{"id":85,"sentence":"请事斯语矣","word":"事","source":"〈论语〉十二章","answer":"实践，从事","options":["实践，从事","事情","侍奉"]},{"id":86,"sentence":"可以怨","word":"怨","source":"〈论语〉十二章","answer":"讽刺时政","options":["讽刺时政","怨恨","埋怨"]},{"id":87,"sentence":"大学之道，在明明德","word":"明","source":"大学之道","answer":"彰明","options":["彰明","明亮","明白"]},{"id":88,"sentence":"先齐其家","word":"齐","source":"大学之道","answer":"使……整齐有序","options":["使……整齐有序","整齐","平等"]},{"id":89,"sentence":"致知在格物","word":"致","source":"大学之道","answer":"获得","options":["获得","达到","导致"]},{"id":90,"sentence":"非所以要誉于乡党朋友也","word":"要","source":"人皆有不忍人之心","answer":"求取","options":["求取","重要","要求"]},{"id":91,"sentence":"自贼者也","word":"贼","source":"人皆有不忍人之心","answer":"伤害","options":["伤害","盗贼","贼人"]},{"id":92,"sentence":"足以保四海","word":"保","source":"人皆有不忍人之心","answer":"安定","options":["安定","保护","保证"]},{"id":93,"sentence":"企者不立","word":"企","source":"〈老子〉四章","answer":"踮起脚后跟","options":["踮起脚后跟","企业","企望"]},{"id":94,"sentence":"自伐者无功","word":"伐","source":"〈老子〉四章","answer":"夸耀","options":["夸耀","讨伐","砍伐"]},{"id":95,"sentence":"故有道者不处","word":"处","source":"〈老子〉四章","answer":"为，做","options":["为，做","处所","相处"]},{"id":96,"sentence":"复众人之所过","word":"复","source":"〈老子〉四章","answer":"弥补，补救","options":["弥补，补救","恢复","重复"]},{"id":97,"sentence":"宋人有善为不龟手之药者","word":"龟","source":"五石之瓠","answer":"同“皲”，皮肤冻裂","options":["同“皲”，皮肤冻裂","乌龟","龟裂"]},{"id":98,"sentence":"何不虑以为大樽而浮乎江湖","word":"虑","source":"五石之瓠","answer":"用绳结缀","options":["用绳结缀","考虑","忧虑"]},{"id":99,"sentence":"焉能治之","word":"焉","source":"兼爱","answer":"于是","options":["于是","哪里","怎么"]},{"id":100,"sentence":"譬之如医之攻人之疾者然","word":"攻","source":"兼爱","answer":"治疗","options":["治疗","攻击","攻克"]},{"id":101,"sentence":"当察乱何自起","word":"当","source":"兼爱","answer":"同“尝”，尝试","options":["同“尝”，尝试","应当","面对"]},{"id":102,"sentence":"争宠而心害其能","word":"害","source":"屈原列传","answer":"嫉妒","options":["嫉妒","伤害","害处"]},{"id":103,"sentence":"故劳苦倦极","word":"极","source":"屈原列传","answer":"疲困","options":["疲困","极点","极其"]},{"id":104,"sentence":"谗人间之","word":"间","source":"屈原列传","answer":"离间","options":["离间","中间","间隔"]},{"id":105,"sentence":"不获世之滋垢","word":"获","source":"屈原列传","answer":"辱，被辱","options":["辱，被辱","获得","收获"]},{"id":106,"sentence":"推此志也","word":"推","source":"屈原列传","answer":"推赞，推许","options":["推赞，推许","推动","推测"]},{"id":107,"sentence":"厚币委质事楚","word":"厚币","source":"屈原列传","answer":"礼物","options":["礼物","钱币","货币"]},{"id":108,"sentence":"然亡国破家相随属","word":"属","source":"屈原列传","answer":"连续","options":["连续","隶属","属于"]},{"id":109,"sentence":"卒使上官大夫短屈原于顷襄王","word":"短","source":"屈原列传","answer":"诋毁","options":["诋毁","短处","缺少"]},{"id":110,"sentence":"顷襄王怒而迁之","word":"迁","source":"屈原列传","answer":"放逐","options":["放逐","迁移","升迁"]},{"id":111,"sentence":"然皆祖屈原之从容辞令","word":"祖","source":"屈原列传","answer":"效法，继承","options":["效法，继承","祖先","祖辈"]},{"id":112,"sentence":"单于愈益欲降之","word":"愈益","source":"苏武传","answer":"更加","options":["更加","越发","日益"]},{"id":113,"sentence":"私候胜曰","word":"候","source":"苏武传","answer":"拜访","options":["拜访","等候","问候"]},{"id":114,"sentence":"以货物与常","word":"货物","source":"苏武传","answer":"财物","options":["财物","商品","货物"]},{"id":115,"sentence":"此必及我","word":"及","source":"苏武传","answer":"牵连","options":["牵连","达到","以及"]},{"id":116,"sentence":"宜皆降之","word":"降","source":"苏武传","answer":"使……投降","options":["使……投降","下降","降落"]},{"id":117,"sentence":"舆归营","word":"舆","source":"苏武传","answer":"用车载送","options":["用车载送","舆论","车厢"]},{"id":118,"sentence":"会论虞常","word":"论","source":"苏武传","answer":"判罪","options":["判罪","讨论","议论"]},{"id":119,"sentence":"君因我降","word":"因","source":"苏武传","answer":"通过","options":["通过","因为","于是"]},{"id":120,"sentence":"掘野鼠去草实而食之","word":"去","source":"苏武传","answer":"同“弆”，收藏","options":["同“弆”，收藏","离开","去除"]},{"id":121,"sentence":"子卿壹听陵言","word":"壹","source":"苏武传","answer":"一定","options":["一定","一旦","统一"]},{"id":122,"sentence":"自分已死久矣","word":"分","source":"苏武传","answer":"料想，断定","options":["料想，断定","分开","本分"]},{"id":123,"sentence":"汉亦留之以相当","word":"相当","source":"苏武传","answer":"相抵","options":["相抵","合适","应当"]},{"id":124,"sentence":"皆为陛下所成就","word":"成就","source":"苏武传","answer":"栽培，提拔","options":["栽培，提拔","成绩","完成"]},{"id":125,"sentence":"兄弟亲近","word":"亲近","source":"苏武传","answer":"亲近之臣","options":["亲近之臣","亲密","接近"]},{"id":126,"sentence":"汉天子我丈人行也","word":"丈人","source":"苏武传","answer":"对长辈的尊称","options":["对长辈的尊称","岳父","长辈"]},{"id":127,"sentence":"武等实在","word":"实在","source":"苏武传","answer":"确实存在","options":["确实存在","确实","实在"]},{"id":128,"sentence":"以致天下之士","word":"致","source":"过秦论","answer":"招致，招引","options":["招致，招引","达到","情趣"]},{"id":129,"sentence":"秦人开关延敌","word":"延","source":"过秦论","answer":"迎击","options":["迎击","延长","邀请"]},{"id":130,"sentence":"追亡逐北","word":"北","source":"过秦论","answer":"败逃的军队","options":["败逃的军队","北方","败北"]},{"id":131,"sentence":"奋六世之余烈","word":"烈","source":"过秦论","answer":"功业","options":["功业","猛烈","烈士"]},{"id":132,"sentence":"隳名城","word":"隳","source":"过秦论","answer":"毁坏","options":["毁坏","坠落","破坏"]},{"id":133,"sentence":"非抗于九国之师也","word":"抗","source":"过秦论","answer":"匹敌，相当","options":["匹敌，相当","抵抗","抗议"]},{"id":134,"sentence":"宽厚而爱人","word":"爱人","source":"过秦论","answer":"爱护别人","options":["爱护别人","配偶","慈爱"]},{"id":135,"sentence":"才能不及中人","word":"中人","source":"过秦论","answer":"平常的人","options":["平常的人","中间人","中等人"]},{"id":136,"sentence":"原庄宗之所以得天下","word":"原","source":"五代史伶官传序","answer":"推其根本","options":["推其根本","原来","平原"]},{"id":137,"sentence":"抑本其成败之迹","word":"抑","source":"五代史伶官传序","answer":"或者，还是","options":["或者，还是","抑制","压抑"]},{"id":138,"sentence":"其意气之盛","word":"意气","source":"五代史伶官传序","answer":"气势","options":["气势","意气用事","情绪"]},{"id":139,"sentence":"盛以锦囊，负而前驱","word":"前驱","source":"五代史伶官传序","answer":"在前面奔跑","options":["在前面奔跑","先锋","先导"]},{"id":140,"sentence":"匪我愆期","word":"愆","source":"诗经·氓","answer":"拖延","options":["拖延","过错","罪过"]},{"id":141,"sentence":"将子无怒","word":"将","source":"诗经·氓","answer":"愿，请","options":["愿，请","将要","将军"]},{"id":142,"sentence":"乘彼垝垣","word":"乘","source":"诗经·氓","answer":"登上","options":["登上","乘坐","趁着"]},{"id":143,"sentence":"以我贿迁","word":"贿","source":"诗经·氓","answer":"财物。这里指嫁妆","options":["财物。这里指嫁妆","贿赂","受贿"]},{"id":144,"sentence":"不可说也","word":"说","source":"诗经·氓","answer":"同“脱”，摆脱、脱身","options":["同“脱”，摆脱、脱身","说话","劝说"]},{"id":145,"sentence":"士也罔极","word":"罔","source":"诗经·氓","answer":"无","options":["无","欺骗","网罗"]},{"id":146,"sentence":"二三其德","word":"二三","source":"诗经·氓","answer":"心意","options":["心意","两三个","再三"]},{"id":147,"sentence":"躬自悼矣","word":"悼","source":"诗经·氓","answer":"伤感，哀伤","options":["伤感，哀伤","悼念","哀悼"]},{"id":148,"sentence":"摄提贞于孟陬兮","word":"贞","source":"离骚","answer":"当，正当","options":["当，正当","贞洁","忠贞"]},{"id":149,"sentence":"皇览揆余初度兮","word":"览","source":"离骚","answer":"测度，衡量","options":["测度，衡量","阅览","游览"]},{"id":150,"sentence":"肇锡余以嘉名","word":"肇","source":"离骚","answer":"开始","options":["开始","肇事","开端"]},{"id":151,"sentence":"又重之以修能","word":"修","source":"离骚","answer":"美好的","options":["美好的","修饰","修理"]},{"id":152,"sentence":"恐美人之迟暮","word":"美人","source":"离骚","answer":"有才德、有作为的人","options":["有才德、有作为的人","美丽女子","佳人"]},{"id":153,"sentence":"謇朝谇而夕替","word":"谇","source":"离骚","answer":"谏诤","options":["谏诤","责骂","琐碎"]},{"id":154,"sentence":"怨灵修之浩荡兮","word":"浩荡","source":"离骚","answer":"荒唐","options":["荒唐","浩大","广阔"]},{"id":155,"sentence":"偭规矩而改错","word":"偭","source":"离骚","answer":"违背","options":["违背","面向","规矩"]},{"id":156,"sentence":"忍尤而攘诟","word":"尤","source":"离骚","answer":"责骂","options":["责骂","尤其","过错"]},{"id":157,"sentence":"悔相道之不察兮","word":"相","source":"离骚","answer":"观察","options":["观察","互相","相貌"]},{"id":158,"sentence":"岂余心之可惩","word":"惩","source":"离骚","answer":"因受创而戒止","options":["因受创而戒止","惩罚","警戒"]},{"id":159,"sentence":"汝岂得自由","word":"自由","source":"孔雀东南飞并序","answer":"自作主张","options":["自作主张","自由自在","无拘无束"]},{"id":160,"sentence":"昼夜勤作息","word":"作息","source":"孔雀东南飞并序","answer":"劳作","options":["劳作","休息","劳作和休息"]},{"id":161,"sentence":"小姑始扶床","word":"扶床","source":"孔雀东南飞并序","answer":"坐具","options":["坐具","扶起床","床边"]},{"id":162,"sentence":"本自无教训","word":"教训","source":"孔雀东南飞并序","answer":"教养","options":["教养","教育训诫","经验"]},{"id":163,"sentence":"君既若见录","word":"见","source":"孔雀东南飞并序","answer":"用在动词前，表示对自己怎么样","options":["用在动词前，表示对自己怎么样","看见","拜见"]},{"id":164,"sentence":"始适还家门","word":"适","source":"孔雀东南飞并序","answer":"出嫁","options":["出嫁","适合","刚才"]},{"id":165,"sentence":"逆以煎我怀","word":"逆","source":"孔雀东南飞并序","answer":"预料，想到将来","options":["预料，想到将来","违背","迎接"]},{"id":166,"sentence":"处分适兄意","word":"处分","source":"孔雀东南飞并序","answer":"处理，处置","options":["处理，处置","处罚","处置"]},{"id":167,"sentence":"适得府君书","word":"适","source":"孔雀东南飞并序","answer":"刚才","options":["刚才","适合","出嫁"]},{"id":168,"sentence":"叶叶相交通","word":"交通","source":"孔雀东南飞并序","answer":"交错相通","options":["交错相通","运输","交通"]},{"id":169,"sentence":"多谢后世人","word":"谢","source":"孔雀东南飞并序","answer":"告诉，告知","options":["告诉，告知","感谢","道歉"]},{"id":170,"sentence":"日薄西山","word":"薄","source":"陈情表","answer":"迫近","options":["迫近","厚薄","轻视"]},{"id":171,"sentence":"臣具以表闻","word":"闻","source":"陈情表","answer":"使上闻，报告","options":["使上闻，报告","听说","听见"]},{"id":172,"sentence":"皇天后土实所共鉴","word":"鉴","source":"陈情表","answer":"照察，审辨","options":["照察，审辨","借鉴","镜子"]},{"id":173,"sentence":"后刺史臣荣举臣秀才","word":"举","source":"陈情表","answer":"推举","options":["推举","举起","选举"]},{"id":174,"sentence":"九岁不行","word":"不行","source":"陈情表","answer":"不会走路。这里形容柔弱","options":["不会走路。这里形容柔弱","不可以","拒绝"]},{"id":175,"sentence":"至于成立","word":"成立","source":"陈情表","answer":"成人自立","options":["成人自立","建立","创立"]},{"id":176,"sentence":"后刺史臣荣举臣秀才","word":"秀才","source":"陈情表","answer":"汉代所设选拔人才的一种科目，推举优秀人才","options":["汉代所设选拔人才的一种科目，推举优秀人才","秀才","生员"]},{"id":177,"sentence":"则告诉","word":"告诉","source":"陈情表","answer":"申诉(苦衷)","options":["申诉(苦衷)","告知","诉说"]},{"id":178,"sentence":"室仅方丈","word":"方丈","source":"项脊轩志","answer":"一丈见方","options":["一丈见方","寺院住持","平方丈"]},{"id":179,"sentence":"先妣抚之甚厚","word":"抚","source":"项脊轩志","answer":"爱护。这里是“对待”的意思","options":["爱护。这里是“对待”的意思","抚摸","抚养"]},{"id":180,"sentence":"吾妻来归","word":"归","source":"项脊轩志","answer":"出嫁","options":["出嫁","回来","归顺"]},{"id":181,"sentence":"列坐其次","word":"其次","source":"兰亭集序","answer":"旁边","options":["旁边","其次","第二"]},{"id":182,"sentence":"夫人之相与","word":"相与","source":"兰亭集序","answer":"互相交往","options":["互相交往","互相","给予"]},{"id":183,"sentence":"向之所欣","word":"向","source":"兰亭集序","answer":"先前","options":["先前","朝向","向来"]},{"id":184,"sentence":"终期于尽","word":"期","source":"兰亭集序","answer":"归结","options":["归结","期望","日期"]},{"id":185,"sentence":"其致一也","word":"致","source":"兰亭集序","answer":"意态，情趣","options":["意态，情趣","达到","招致"]},{"id":186,"sentence":"悟已往之不谏，知来者之可追","word":"谏","source":"归去来兮辞并序","answer":"挽回","options":["挽回","进谏","规劝"]},{"id":187,"sentence":"悦亲戚之情话","word":"亲戚","source":"归去来兮辞并序","answer":"包括父母在内的内外亲属","options":["包括父母在内的内外亲属","旁系亲属","亲近的人"]},{"id":188,"sentence":"善万物之得时","word":"善","source":"归去来兮辞并序","answer":"羡慕","options":["羡慕","善良","擅长"]},{"id":189,"sentence":"勖尔植","word":"勖","source":"种树郭橐驼传","answer":"勉励","options":["勉励","勉力","督促"]},{"id":190,"sentence":"字而幼孩，遂而鸡豚","word":"字","source":"种树郭橐驼传","answer":"养育","options":["养育","文字","名字"]},{"id":191,"sentence":"故病且怠","word":"病","source":"种树郭橐驼传","answer":"困苦","options":["困苦","疾病","生病"]},{"id":192,"sentence":"不抑耗其实而已","word":"其实","source":"种树郭橐驼传","answer":"它的果实","options":["它的果实","实际上","实在"]},{"id":193,"sentence":"皆争迎取养","word":"取养","source":"种树郭橐驼传","answer":"用，使","options":["用，使","取得","赡养"]},{"id":194,"sentence":"见长人者好烦其令","word":"长","source":"种树郭橐驼传","answer":"统治，治理","options":["统治，治理","生长","长处"]},{"id":195,"sentence":"余自齐安舟行适临汝","word":"适","source":"石钟山记","answer":"到，去","options":["到，去","适合","刚才"]},{"id":196,"sentence":"余方心动欲还","word":"心动","source":"石钟山记","answer":"内心惊恐","options":["内心惊恐","动心","心跳"]},{"id":197,"sentence":"有大石当中流","word":"当","source":"石钟山记","answer":"江河水流中央","options":["江河水流中央","应当","挡住"]},{"id":198,"sentence":"空中而多窍","word":"空中","source":"石钟山记","answer":"中间是空的","options":["中间是空的","天空中","半空"]},{"id":199,"sentence":"汝识之乎","word":"识","source":"石钟山记","answer":"知道，了解","options":["知道，了解","认识","识别"]},{"id":200,"sentence":"而陋者乃以斧斤考击而求之","word":"乃","source":"石钟山记","answer":"竟，却","options":["竟，却","于是","是"]}];
+const FEEDBACK_MS = 1900;
+const $ = id => document.getElementById(id);
+const SIDES = ['left','right'];
+
+let chosenCount = 20, chosenTime = 4, sound = true, chosenMode = 'duo';
+let state = null;
+
+function freshPlayer(name){ return {name, score:0, right:0, tries:0, combo:0, maxCombo:0, fastestMs:null, idx:0, phase:'idle', remaining:0, deadline:0, nextTimer:null, totalMs:null}; }
+function shuffle(a){ const x=a.slice(); for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]];} return x; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); $(id).classList.add('active'); }
+
+/* 音效：左右音高不同，听声辨位 */
+let actx = null;
+function beep(kind, side){
+  if(!sound) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended') actx.resume();
+    const base = side==='right' ? 1.25 : 1;
+    const notes = kind==='ok' ? [660*base,880*base,1174*base] : kind==='no' ? [300*base,220*base] : [220];
+    notes.forEach((f,i)=>{
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.type='sine'; o.frequency.value=f;
+      const t=actx.currentTime+i*0.09;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.16,t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.19);
+    });
+  }catch(e){}
+}
+
+/* 首页设置 */
+function chipPick(rowId, attr, set){
+  $(rowId).addEventListener('pointerdown', e=>{
+    const c=e.target.closest('.chip'); if(!c) return;
+    $(rowId).querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
+    c.classList.add('on'); set(+c.dataset[attr]);
+  });
+}
+chipPick('countPick','n',v=>chosenCount=v);
+
+
+function toggleFull(){
+  try{
+    if(document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  }catch(e){}
+}
+function toggleSound(){
+  sound=!sound;
+  $('btnSoundHome').textContent = sound?'🔊 音效开':'🔇 音效关';
+  $('btnSoundQuiz').textContent = sound?'🔊':'🔇';
+  const ss=$('btnSoundSingle'); if(ss) ss.textContent = sound?'🔊':'🔇';
+}
+$('btnFullHome').addEventListener('click',toggleFull);
+$('btnFullQuiz').addEventListener('click',toggleFull);
+$('btnSoundHome').addEventListener('click',toggleSound);
+$('btnSoundQuiz').addEventListener('click',toggleSound);
+
+/* 开始：同一套题、同一顺序，左右独立作答 */
+function startGame(){
+  let nameL = $('nameLeft').value.trim() || '红方';
+  if(chosenMode==='single' && (singleAnonymous || nameL==='红方')) nameL='挑战者';
+  const nameR = $('nameRight').value.trim() || '蓝方';
+  state = {
+    mode: chosenMode, anonymous: chosenMode==='single' && singleAnonymous,
+    list: shuffle(QUESTIONS).slice(0, chosenCount),
+    limit: chosenTime*1000, raf:null, paused:false, pauseAt:0, startedAt:0,
+    players:{ left:freshPlayer(nameL), right:freshPlayer(nameR) },
+    reviewMap:{}
+  };
+  document.querySelector('#screen-quiz .quiz-main').classList.toggle('single', chosenMode==='single');
+  $('sideLabelLeft').style.display = chosenMode==='single' ? 'none' : '';
+  $('doneLeft').classList.remove('show'); $('doneRight').classList.remove('show');
+  $('pnameLeft').textContent=nameL; $('pnameRight').textContent=nameR;
+  document.querySelectorAll('.qTotal').forEach(el=>el.textContent=state.list.length);
+  show('screen-quiz');
+  state.startedAt=performance.now();
+  renderSide('left');
+  if(chosenMode==='single'){ state.players.right.phase='done'; state.players.right.totalMs=0; }
+  else renderSide('right');
+  updateScoreboard();
+  startTimer();
+}
+$('btnStartDuo').addEventListener('click',()=>{ chosenMode='duo'; startGame(); });
+let singleAnonymous=false;
+$('btnStartSingle').addEventListener('click',()=>openPicker('single'));
+$('btnAgain').addEventListener('click',startGame);
+$('btnHome').addEventListener('click',()=>show('screen-start'));
+
+function cap(side){ return side==='left'?'Left':'Right'; }
+
+function updateScoreboard(popSide){
+  for(const side of SIDES){
+    const p=state.players[side], c=cap(side);
+    $('score'+c).textContent=p.score;
+    $('meta'+c).textContent='答对 '+p.right+' · 连对 '+p.combo;
+    $('race'+c).style.height=Math.max(Math.min(p.idx,state.list.length)/state.list.length*100, p.idx>0?7:0)+'%';
+  }
+  const L=state.players.left, R=state.players.right;
+  $('panelLeft').classList.toggle('leading', L.score>R.score);
+  $('panelRight').classList.toggle('leading', R.score>L.score);
+  const tag=$('leadTag');
+  if(L.score===R.score) tag.innerHTML='势均<br>力敌';
+  else if(L.score>R.score) tag.innerHTML='甲领先<br>'+(L.score-R.score)+' 分';
+  else tag.innerHTML='乙领先<br>'+(R.score-L.score)+' 分';
+  if(popSide){
+    const el=$('score'+cap(popSide));
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  }
+}
+
+/* 渲染某一侧的当前题（两边题序相同，选项顺序各自打乱） */
+function renderSide(side){
+  const p=state.players[side], c=cap(side);
+  if(p.idx>=state.list.length){ finishSide(side); return; }
+  const q=state.list[p.idx];
+  p.phase='answering';
+  p.remaining=state.limit;
+  p.deadline=performance.now()+state.limit;
+  $('qIdx'+c).textContent=p.idx+1;
+  $('source'+c).textContent='《'+q.source+'》';
+  const qc=$('qCard'+c); qc.classList.remove('pop-in'); void qc.offsetWidth; qc.classList.add('pop-in');
+  let sent=esc(q.sentence); const w=esc(q.word); const pos=sent.indexOf(w);
+  if(pos>=0) sent=sent.slice(0,pos)+'<span class="hl">'+w+'</span>'+sent.slice(pos+w.length);
+  const sentEl=$('sentence'+c);
+  sentEl.innerHTML=sent;
+  sentEl.className='sentence serif'+(q.sentence.length>16?' long':'');
+  const fb=$('feedback'+c); fb.className='feedback';
+  fb.textContent='第 '+(p.idx+1)+' 题 · 点选项作答';
+  const box=$('options'+c); box.innerHTML='';
+  shuffle(q.options).forEach((opt,i)=>{
+    const b=document.createElement('button');
+    b.className='opt'; b.dataset.value=opt;
+    b.innerHTML='<span class="key">'+'ABC'[i]+'</span><span>'+esc(opt)+'</span><span class="stamp">对</span>';
+    b.addEventListener('pointerdown', e=>{ e.preventDefault(); answer(side, opt, b); });
+    box.appendChild(b);
+  });
+  updateScoreboard();
+}
+
+/* 双侧独立计时 */
+function startTimer(){
+  cancelAnimationFrame(state.raf);
+  function tick(now){
+    if(!state || state.paused) return;
+    for(const side of SIDES){
+      const p=state.players[side], c=cap(side);
+      if(p.phase!=='answering') continue;
+      p.remaining=Math.max(0, p.deadline-now);
+      const ratio=p.remaining/state.limit;
+      const fill=$('timerFill'+c), num=$('timerNum'+c);
+      fill.style.width=(ratio*100)+'%';
+      fill.className='timer-fill'+(ratio<=0.25?' danger':ratio<=0.5?' warn':'');
+      num.textContent=(p.remaining/1000).toFixed(1)+' 秒';
+      num.className='timer-num'+(ratio<=0.25?' danger':'');
+      if(p.remaining<=0) settleSide(side,'timeout',0);
+    }
+    state.raf=requestAnimationFrame(tick);
+  }
+  state.raf=requestAnimationFrame(tick);
+}
+
+/* 作答：只影响自己这一侧 */
+function answer(side, chosen, btn){
+  if(!state || state.paused) return;
+  const p=state.players[side];
+  if(p.phase!=='answering') return;
+  const q=state.list[p.idx];
+  p.tries++;
+  if(chosen===q.answer){
+    const gained=10+Math.ceil(10*p.remaining/state.limit);
+    p.score+=gained; p.right++; p.combo++;
+    const elapsedMs=state.limit-p.remaining;
+    if(p.fastestMs===null || elapsedMs<p.fastestMs) p.fastestMs=elapsedMs;
+    p.maxCombo=Math.max(p.maxCombo,p.combo);
+    beep('ok',side);
+    settleSide(side,'correct',gained,btn);
+  }else{
+    p.combo=0;
+    btn.classList.add('wrong');
+    const panel=$('panel'+cap(side));
+    panel.classList.add('shake');
+    setTimeout(()=>panel.classList.remove('shake'),450);
+    beep('no',side);
+    settleSide(side,'wrong',0,btn);
+  }
+}
+
+/* 本侧本题结算，短暂停留后自动进下一题 */
+function settleSide(side, reason, gained, btn){
+  const p=state.players[side], c=cap(side);
+  if(p.phase!=='answering') return;
+  p.phase='feedback';
+  const q=state.list[p.idx];
+  [...$('options'+c).children].forEach(b=>{
+    b.style.pointerEvents='none';
+    if(b.dataset.value===q.answer) b.classList.add('correct');
+    else if(b!==btn) b.classList.add('dim');
+  });
+  const fb=$('feedback'+c);
+  if(reason==='correct'){
+    fb.className='feedback win-'+side;
+    fb.innerHTML='✓ 答对 +'+gained+' 分<small>「'+esc(q.word)+'」= '+esc(q.answer)+(p.combo>=3?' · 连对 '+p.combo+'！':'')+'</small>';
+  }else{
+    if(reason==='timeout') beep('timeout',side);
+    fb.className='feedback none';
+    fb.innerHTML=(reason==='timeout'?'⏱ 时间到':'✗ 答错了')+'<small>「'+esc(q.word)+'」= '+esc(q.answer)+'</small>';
+    const key=q.id;
+    if(!state.reviewMap[key]) state.reviewMap[key]={q, missedBy:[]};
+    state.reviewMap[key].missedBy.push(p.name);
+  }
+  updateScoreboard(reason==='correct'?side:null);
+  p.nextTimer=setTimeout(()=>{
+    p.idx++;
+    updateScoreboard();
+    renderSide(side);
+  }, reason==='correct'?650:1250);
+}
+
+/* 本侧全部答完 */
+function finishSide(side){
+  const p=state.players[side], c=cap(side);
+  p.phase='done';
+  if(p.totalMs===null) p.totalMs=performance.now()-state.startedAt;
+  $('doneSub'+c).innerHTML=esc(p.name)+' · '+p.score+' 分<br>总用时 '+(p.totalMs/1000).toFixed(1)+' 秒 · 答对 '+p.right+'/'+state.list.length+'<br>等待对方答完…';
+  $('done'+c).classList.add('show');
+  updateScoreboard();
+  if(state.players.left.phase==='done' && state.players.right.phase==='done'){
+    cancelAnimationFrame(state.raf);
+    setTimeout(showResult, 900);
+  }
+}
+
+/* 暂停 / 跳过 / 结束（双侧一起） */
+function pauseGame(){
+  if(!state || state.paused) return;
+  if(state.players.left.phase==='done' && state.players.right.phase==='done') return;
+  state.paused=true;
+  state.pauseAt=performance.now();
+  cancelAnimationFrame(state.raf);
+  for(const side of SIDES){
+    const p=state.players[side];
+    clearTimeout(p.nextTimer);
+    if(p.phase==='answering') p.remaining=Math.max(0, p.deadline-state.pauseAt);
+  }
+  $('pauseOverlay').classList.add('show');
+}
+function resumeGame(){
+  $('pauseOverlay').classList.remove('show');
+  if(!state) return;
+  state.paused=false;
+  const shift=performance.now()-state.pauseAt;
+  state.startedAt+=shift;
+  for(const side of SIDES){
+    const p=state.players[side];
+    if(p.phase==='answering') p.deadline=performance.now()+p.remaining;
+    else if(p.phase==='feedback'){
+      p.nextTimer=setTimeout(()=>{ p.idx++; updateScoreboard(); renderSide(side); }, 500);
+    }
+  }
+  startTimer();
+}
+$('btnPause').addEventListener('click',pauseGame);
+$('btnPauseSingle').addEventListener('click',pauseGame);
+$('btnFullSingle').addEventListener('click',toggleFull);
+$('btnSoundSingle').addEventListener('click',toggleSound);
+$('btnResume').addEventListener('click',resumeGame);
+$('btnSkip').addEventListener('click',()=>{
+  $('pauseOverlay').classList.remove('show');
+  if(!state) return;
+  state.paused=false;
+  const shift=performance.now()-state.pauseAt;
+  state.startedAt+=shift;
+  for(const side of SIDES){
+    const p=state.players[side];
+    if(p.phase==='answering'){ p.deadline=performance.now()+p.remaining; settleSide(side,'timeout',0); }
+    else if(p.phase==='feedback'){ p.idx++; renderSide(side); }
+  }
+  startTimer();
+});
+$('btnQuit').addEventListener('click',()=>{
+  $('pauseOverlay').classList.remove('show');
+  if(!state) return;
+  state.paused=false;
+  cancelAnimationFrame(state.raf);
+  for(const side of SIDES){
+    const p=state.players[side];
+    clearTimeout(p.nextTimer);
+    if(p.totalMs===null) p.totalMs=performance.now()-state.startedAt;
+    p.phase='done';
+  }
+  showResult();
+});
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pauseGame(); });
+
+
+
+
+/* ---------- 选手名单 ---------- */
+const PRESET_NAMES = ["张三", "李四", "王五", "赵六"]; // 示例名单：部署时替换为自己的名单，勿把真实学生姓名提交到公开仓库
+const ROSTER_KEY='wenyan-pvp-roster-v1';
+let pickerSide='left', pickerStep='surname', pickerSurname='';
+function loadRoster(){
+  let custom=[];
+  try{ custom=JSON.parse(localStorage.getItem(ROSTER_KEY))||[]; }catch(e){}
+  const all=PRESET_NAMES.slice();
+  for(const n of custom) if(n && !all.includes(n)) all.push(n);
+  return all;
+}
+function addToRosterLocal(name){
+  name=(name||'').trim(); if(!name) return;
+  if(PRESET_NAMES.includes(name)) return;
+  let custom=[];
+  try{ custom=JSON.parse(localStorage.getItem(ROSTER_KEY))||[]; }catch(e){}
+  if(!custom.includes(name)){ custom.push(name); try{ localStorage.setItem(ROSTER_KEY,JSON.stringify(custom)); }catch(e){} }
+}
+function addToRoster(name){
+  addToRosterLocal(name);
+  name=(name||'').trim();
+  if(name && !PRESET_NAMES.includes(name) && typeof postCloud==='function') postCloud('/api/roster',{name});
+}
+function ensureSeed(){
+  const data=(cloudState && cloudState.data) ? JSON.parse(JSON.stringify(cloudState.data)) : loadLB();
+  let changed=false;
+  loadRoster().forEach((name,i)=>{
+    if(!data[name]){ data[name]={name,wins:0,games:0,score:0,right:0,tries:0,fastestMs:null,bestCombo:0,order:i}; changed=true; }
+    else if(data[name].order===undefined){ data[name].order=i; changed=true; }
+  });
+  return data;
+}
+function openPicker(side){
+  pickerSide=side;
+  const t=$('pickerTitle');
+  t.textContent=side==='single'?'🎯 单人挑战 · 选择选手':side==='left'?'选择左方选手':'选择右方选手';
+  t.className='picker-title serif '+(side==='single'?'left':side);
+  $('btnPickerSkip').style.display=side==='single'?'':'none';
+  $('pickerSearch').value='';
+  pickerStep='surname'; pickerSurname='';
+  renderPicker('');
+  $('pickerOverlay').classList.add('show');
+}
+function closePicker(){ $('pickerOverlay').classList.remove('show'); }
+function chooseName(name){
+  if(pickerSide==='single'){
+    $('nameLeft').value=name;
+    closePicker();
+    singleAnonymous=false;
+    chosenMode='single'; startGame();
+    return;
+  }
+  $(pickerSide==='left'?'nameLeft':'nameRight').value=name;
+  closePicker();
+}
+$('btnPickerSkip').addEventListener('click',()=>{
+  closePicker();
+  singleAnonymous=true;
+  chosenMode='single'; startGame();
+});
+function pickerBaseTitle(){
+  return pickerSide==='single'?'🎯 单人挑战 · 选择选手':pickerSide==='left'?'选择左方选手':'选择右方选手';
+}
+function renderPicker(filter){
+  const other=pickerSide==='single'?'':$(pickerSide==='left'?'nameRight':'nameLeft').value.trim();
+  const data=ensureSeed();
+  const grid=$('pickerGrid');
+  const back=$('btnPickerBack');
+  if(filter){
+    /* 搜索时直接按姓名找，不分步 */
+    back.style.display='none';
+    $('pickerTitle').textContent=pickerBaseTitle();
+    grid.className='picker-grid';
+    const names=loadRoster().filter(n=>n.includes(filter));
+    grid.innerHTML=names.length ? names.map(n=>nameChipHtml(n,other,data)).join('')
+      : '<div class="lb-empty">没找到这个名字<br>在下面新增一位吧</div>';
+    return;
+  }
+  if(pickerStep==='surname'){
+    back.style.display='none';
+    $('pickerTitle').textContent=pickerBaseTitle()+' · 先选姓';
+    grid.className='picker-grid surnames';
+    const counts={};
+    loadRoster().forEach(n=>{ const sn=n[0]; counts[sn]=(counts[sn]||0)+1; });
+    grid.innerHTML=Object.keys(counts).map(sn=>
+      '<button class="surname-chip" data-surname="'+esc(sn)+'">'+esc(sn)+'<small>'+counts[sn]+' 人</small></button>'
+    ).join('');
+    return;
+  }
+  back.style.display='';
+  $('pickerTitle').textContent='「'+pickerSurname+'」姓同学 · 选一位';
+  grid.className='picker-grid';
+  const names=loadRoster().filter(n=>n[0]===pickerSurname);
+  grid.innerHTML=names.map(n=>nameChipHtml(n,other,data)).join('');
+}
+function nameChipHtml(n,other,data){
+  const e=data[n];
+  const sub=e && e.games ? ('胜 '+e.wins+' · 最快 '+fmtFast(e.fastestMs)) : '尚未出战';
+  const taken=n===other;
+  return '<button class="name-chip'+(taken?' taken':'')+'" data-name="'+esc(n)+'">'+esc(n)+
+    '<small>'+(taken?'已在对方':sub)+'</small></button>';
+}
+$('pickLeft').addEventListener('click',()=>openPicker('left'));
+$('pickRight').addEventListener('click',()=>openPicker('right'));
+$('btnPickerClose').addEventListener('click',closePicker);
+$('pickerGrid').addEventListener('pointerdown',e=>{
+  const sn=e.target.closest('.surname-chip');
+  if(sn){ pickerSurname=sn.dataset.surname; pickerStep='name'; renderPicker(''); return; }
+  const c=e.target.closest('.name-chip'); if(!c || c.classList.contains('taken')) return;
+  chooseName(c.dataset.name);
+});
+$('btnPickerBack').addEventListener('click',()=>{ pickerStep='surname'; pickerSurname=''; renderPicker(''); });
+$('pickerSearch').addEventListener('input',e=>renderPicker(e.target.value.trim()));
+$('btnRandomPick').addEventListener('click',()=>{
+  const other=pickerSide==='single'?'':$(pickerSide==='left'?'nameRight':'nameLeft').value.trim();
+  const pool=loadRoster().filter(n=>n!==other);
+  if(pool.length) chooseName(pool[Math.floor(Math.random()*pool.length)]);
+});
+$('btnAddName').addEventListener('click',()=>{
+  const name=$('newNameInput').value.trim();
+  if(!name){ $('newNameInput').focus(); return; }
+  addToRoster(name); ensureSeed();
+  $('newNameInput').value='';
+  chooseName(name);
+});
+$('newNameInput').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnAddName').click(); });
+
+
+/* 一键随机选人：左右各抽一位，不重复，带滚动效果 */
+$('btnRandomBoth').addEventListener('click',()=>{
+  const btn=$('btnRandomBoth');
+  if(btn.classList.contains('rolling')) return;
+  const pool=loadRoster();
+  if(pool.length<2) return;
+  btn.classList.add('rolling');
+  btn.textContent='🎲 抽选中…';
+  let ticks=0;
+  const roll=setInterval(()=>{
+    const two=shuffle(pool).slice(0,2);
+    $('nameLeft').value=two[0];
+    $('nameRight').value=two[1];
+    ticks++;
+    if(ticks>=10){
+      clearInterval(roll);
+      btn.classList.remove('rolling');
+      btn.textContent='🎲 一键随机选人';
+      beep('ok','left');
+    }
+  },75);
+});
+
+/* ---------- 排行榜（本机保存） ---------- */
+const LB_KEY='wenyan-pvp-leaderboard-v1';
+let lbMode='overall', lbReturn='screen-start';
+function loadLB(){ try{ return JSON.parse(localStorage.getItem(LB_KEY))||{}; }catch(e){ return {}; } }
+function saveLB(data){ try{ localStorage.setItem(LB_KEY, JSON.stringify(data)); }catch(e){} }
+/* 云端排行榜：Cloudflare KV，所有设备同一张榜；本地只做缓存兜底 */
+let cloudState=null;
+async function fetchCloud(){
+  try{
+    const r=await fetch('/api/leaderboard',{cache:'no-store'});
+    if(!r.ok) return null;
+    cloudState=await r.json();
+    if(cloudState && cloudState.data) saveLB(cloudState.data);
+    if(cloudState && Array.isArray(cloudState.roster)){
+      cloudState.roster.forEach(n=>addToRosterLocal(n));
+    }
+    return cloudState;
+  }catch(e){ return null; }
+}
+async function postCloud(path, body){
+  try{
+    const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok) return null;
+    cloudState=await r.json();
+    if(cloudState && cloudState.data) saveLB(cloudState.data);
+    return cloudState;
+  }catch(e){ return null; }
+}
+function fmtFast(ms){ return ms===null||ms===undefined ? '—' : (ms/1000).toFixed(2)+' 秒'; }
+function recordResult(){
+  if(!state || state.recorded) return;
+  const L=state.players.left, R=state.players.right;
+  if(L.tries+R.tries===0) return;
+  if(state.anonymous){ state.recorded=true; return; }
+  state.recorded=true;
+  const players=(state.mode==='single'?[L]:[L,R]).map(p=>({
+    name:p.name, score:p.score, right:p.right, tries:p.tries,
+    maxCombo:p.maxCombo, fastestMs:p.fastestMs
+  }));
+  let winner=null;
+  if(state.mode!=='single'){
+    const ws=L.score!==R.score ? (L.score>R.score?'left':'right')
+      : (L.totalMs!==null && R.totalMs!==null && L.totalMs!==R.totalMs ? (L.totalMs<R.totalMs?'left':'right') : null);
+    if(ws) winner=state.players[ws].name;
+  }
+  players.forEach(p=>addToRosterLocal(p.name));
+  postCloud('/api/record',{players, winner}).then(res=>{
+    if(!res){
+      /* 云端不可达时本地兜底记账 */
+      const data=loadLB();
+      for(const p of players){
+        const key=p.name.trim(); if(!key) continue;
+        const e=data[key]||{name:key,wins:0,games:0,score:0,right:0,tries:0,fastestMs:null,bestCombo:0};
+        e.games++; e.score+=p.score; e.right+=p.right; e.tries+=p.tries;
+        e.bestCombo=Math.max(e.bestCombo,p.maxCombo);
+        if(p.fastestMs!==null && (e.fastestMs===null || p.fastestMs<e.fastestMs)) e.fastestMs=p.fastestMs;
+        data[key]=e;
+      }
+      if(winner && data[winner.trim()]) data[winner.trim()].wins++;
+      saveLB(data);
+    }
+  });
+}
+function renderLB(){
+  const rows=Object.values(ensureSeed());
+  if(lbMode==='speed') rows.sort((a,b)=>((a.fastestMs??1e15)-(b.fastestMs??1e15)) || b.score-a.score || (a.order??999)-(b.order??999));
+  else if(lbMode==='score') rows.sort((a,b)=>b.score-a.score || b.wins-a.wins || (a.order??999)-(b.order??999));
+  else rows.sort((a,b)=>b.wins-a.wins || b.score-a.score || (a.order??999)-(b.order??999));
+  const box=$('lbList');
+  if(!rows.length){
+    box.innerHTML='<div class="lb-empty">📜 榜上暂无名姓<br>打完一局，胜者与速度都会记在这里</div>';
+    return;
+  }
+  box.innerHTML=rows.map((e,i)=>
+    '<div class="lb-row'+(i<3?' top'+(i+1):'')+'">'+
+    '<span class="rank">'+(i+1)+'</span>'+
+    '<span class="lb-name l">'+esc(e.name)+(i===0?' 👑':'')+'</span>'+
+    '<span class="num">'+e.wins+'</span>'+
+    '<span class="num lb-hide">'+e.games+'</span>'+
+    '<span class="num">'+e.score+'</span>'+
+    '<span class="fast">'+fmtFast(e.fastestMs)+'</span>'+
+    '<span class="num lb-hide">'+e.bestCombo+'</span></div>'
+  ).join('');
+}
+function openLB(from){
+  lbReturn=from; renderLB(); show('screen-leaderboard');
+  fetchCloud().then(()=>{ if($('screen-leaderboard').classList.contains('active')) renderLB(); });
+}
+$('btnLbHome').addEventListener('click',()=>openLB('screen-start'));
+$('btnLbResult').addEventListener('click',()=>openLB('screen-result'));
+$('btnLbBack').addEventListener('click',()=>show(lbReturn));
+$('lbTabs').addEventListener('pointerdown',e=>{
+  const c=e.target.closest('.chip'); if(!c) return;
+  $('lbTabs').querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on'); lbMode=c.dataset.mode; renderLB();
+});
+$('btnLbClear').addEventListener('click',()=>$('resetOverlay').classList.add('show'));
+$('btnResetNo').addEventListener('click',()=>$('resetOverlay').classList.remove('show'));
+$('btnResetYes').addEventListener('click',async()=>{
+  $('resetOverlay').classList.remove('show');
+  const res=await postCloud('/api/reset',{});
+  if(!res) saveLB({});
+  renderLB();
+});
+
+/* 结果 */
+function showResult(){
+  state.phase='done';
+  recordResult();
+  const L=state.players.left, R=state.players.right;
+  const w=$('winner');
+  document.querySelector('.res-grid').classList.toggle('single', state.mode==='single');
+  $('resCardRight').style.display = state.mode==='single' ? 'none' : '';
+  $('btnAgain').textContent = state.mode==='single' ? '再挑战一次' : '再赛一局';
+  const winnerSide = state.mode==='single' ? 'left'
+    : L.score!==R.score ? (L.score>R.score?'left':'right')
+    : (L.totalMs!==null && R.totalMs!==null && L.totalMs!==R.totalMs ? (L.totalMs<R.totalMs?'left':'right') : null);
+  if(state.mode==='single'){
+    const acc=state.list.length?L.right/state.list.length:0;
+    const grade=acc>=0.95?'状元':acc>=0.85?'榜眼':acc>=0.75?'探花':acc>=0.6?'进士':acc>=0.45?'举人':'秀才';
+    w.className='winner serif left';
+    w.textContent='🎯 '+L.name+' · '+grade+'！';
+    $('resSub').textContent='单人挑战 '+state.list.length+' 题 · 答对 '+L.right+' 题 · 总分 '+L.score;
+  }else if(winnerSide){
+    const wp=state.players[winnerSide];
+    w.className='winner serif '+winnerSide;
+    w.textContent='🏆 '+wp.name+' 获胜！';
+    $('resSub').textContent='共 '+state.list.length+' 题 · '+L.score+' : '+R.score+
+      (L.score===R.score ? ' · 同分比用时' : '');
+  } else {
+    w.className='winner serif'; w.textContent='🤝 平局！';
+    $('resSub').textContent='共 '+state.list.length+' 题 · '+L.score+' : '+R.score;
+  }
+  $('resNameLeft').textContent=L.name; $('resNameRight').textContent=R.name;
+  $('resScoreLeft').textContent=L.score; $('resScoreRight').textContent=R.score;
+  $('resRightLeft').textContent=L.right; $('resRightRight').textContent=R.right;
+  $('resTryLeft').textContent=L.tries; $('resTryRight').textContent=R.tries;
+  $('resComboLeft').textContent=L.maxCombo; $('resComboRight').textContent=R.maxCombo;
+  $('resFastLeft').textContent=fmtFast(L.fastestMs); $('resFastRight').textContent=fmtFast(R.fastestMs);
+  $('resTimeLeft').textContent=L.totalMs===null?'—':(L.totalMs/1000).toFixed(1)+' 秒';
+  $('resTimeRight').textContent=R.totalMs===null?'—':(R.totalMs/1000).toFixed(1)+' 秒';
+  const rv=$('review');
+  state.review=Object.values(state.reviewMap||{});
+  if(!state.review.length){
+    rv.innerHTML='<div class="all-correct">🎉 没有错题，太强了！</div>';
+  }else{
+    rv.innerHTML=state.review.map(item=>{
+      const q=item.q;
+      let s=esc(q.sentence); const word=esc(q.word); const pos=s.indexOf(word);
+      if(pos>=0) s=s.slice(0,pos)+'<b>'+word+'</b>'+s.slice(pos+word.length);
+      return '<div class="rv"><span class="s">'+s+'</span><span class="a">'+esc(q.word)+' = '+esc(q.answer)+'</span><span class="who">'+esc(item.missedBy.join('、'))+' 错 · 《'+esc(q.source)+'》</span></div>';
+    }).join('');
+  }
+  show('screen-result');
+  if(winnerSide){
+    const box=$('confetti'); box.innerHTML='';
+    const colors=['#e05244','#22a79b','#e3b34e','#f4efe4','#7ed79c'];
+    for(let i=0;i<70;i++){
+      const p=document.createElement('i');
+      p.style.left=(Math.random()*100)+'vw';
+      p.style.background=colors[i%colors.length];
+      p.style.animationDuration=(2.2+Math.random()*1.8)+'s';
+      p.style.animationDelay=(Math.random()*0.7)+'s';
+      p.style.transform='rotate('+(Math.random()*360)+'deg)';
+      box.appendChild(p);
+    }
+    setTimeout(()=>box.innerHTML='',5200);
+  }
+}
+
+/* 键盘备用：左 1/2/3，右 7/8/9 */
+document.addEventListener('keydown',e=>{
+  if(!$('screen-quiz').classList.contains('active') || !state || state.paused) return;
+  const map={'1':['left',0],'2':['left',1],'3':['left',2],'7':['right',0],'8':['right',1],'9':['right',2]};
+  const hit=map[e.key]; if(!hit) return;
+  const btn=$(hit[0]==='left'?'optionsLeft':'optionsRight').children[hit[1]];
+  if(btn) answer(hit[0], btn.dataset.value, btn);
+});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+fetchCloud();
+</script>
+</body>
+</html>
