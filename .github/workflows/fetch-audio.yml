@@ -1,0 +1,25 @@
+name: Fetch audio assets
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download mp3 files from live site
+        run: |
+          mkdir -p audio
+          seq 1 688 | xargs -P 16 -I{} curl -fsSL --retry 3 -o audio/en-{}.mp3 https://pvp.1314514.xyz/audio/en-{}.mp3
+          seq 1 66 | xargs -P 16 -I{} curl -fsSL --retry 3 -o audio/en-g12-{}.mp3 https://pvp.1314514.xyz/audio/en-g12-{}.mp3
+          count=$(ls audio/*.mp3 | wc -l)
+          echo "downloaded $count mp3 files"
+          test "$count" -eq 754
+          find audio -name '*.mp3' -size -1k -print -quit | grep . && exit 1 || true
+      - name: Commit audio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio
+          git commit -m "v1.1.1: add 754 pronunciation mp3 files"
+          git push
