@@ -850,6 +850,25 @@
     box-shadow:0 10px 24px rgba(143,42,32,.34),inset 0 0 0 3px rgba(255,250,240,.28);transition:background .3s,box-shadow .3s}
   body.subject-en .subject-seal{background:linear-gradient(145deg,#4a90d9,#2563a8);
     box-shadow:0 10px 24px rgba(37,99,168,.34),inset 0 0 0 3px rgba(255,255,255,.3)}
+  .bank-dropdown{position:relative;width:min(420px,88vw);margin:0 auto;z-index:20}
+  .bank-current{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:.62em 1.1em;border-radius:999px;border:1.5px solid var(--line);cursor:pointer;
+    background:rgba(255,255,255,.72);color:var(--ink);font-size:clamp(15px,1.8vh,18px);font-weight:800;
+    box-shadow:0 6px 16px rgba(80,65,40,.12)}
+  .bank-current .arrow{transition:transform .25s;color:var(--gold)}
+  .bank-dropdown.open .bank-current .arrow{transform:rotate(180deg)}
+  .bank-menu{position:absolute;left:0;right:0;top:calc(100% + 8px);display:none;flex-direction:column;
+    background:#fffdf7;border:1.5px solid var(--line);border-radius:16px;overflow:hidden;
+    box-shadow:0 18px 40px rgba(60,45,20,.22);max-height:46vh;overflow-y:auto}
+  body.subject-en .bank-menu{background:#ffffff}
+  .bank-dropdown.open .bank-menu{display:flex}
+  .bank-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+    padding:.75em 1.1em;border:0;background:transparent;cursor:pointer;text-align:left;
+    font-size:clamp(15px,1.8vh,18px);font-weight:700;color:var(--ink)}
+  .bank-item+.bank-item{border-top:1px solid var(--line)}
+  .bank-item .count{color:var(--ink2);font-size:.85em;font-weight:600}
+  .bank-item.on{background:var(--red-soft)}
+  .bank-item:active{background:var(--red-soft)}
   .subject-switch{position:relative;z-index:5;flex:0 0 auto;width:min(330px,84vw);height:clamp(50px,7vh,62px);
     margin:.9vh auto .2vh;padding:4px;border-radius:999px;display:grid;grid-template-columns:1fr 1fr;
     background:rgba(255,255,255,.58);border:1.5px solid var(--line);
@@ -978,6 +997,10 @@
         <h3 id="ruleTitle">对 战 规 则</h3>
         <div class="rule-row"><span>玩法</span><b id="rulePlay">同套题各自答，互不影响</b></div>
         <div class="rule-row"><span>每题限时</span><b class="t" id="ruleTime">4 秒</b></div>
+      </div>
+      <div>
+        <div class="pick-label">题 库</div>
+        <div class="bank-dropdown" id="bankPick"></div>
       </div>
       <div>
         <div class="pick-label">题 量</div>
@@ -1235,7 +1258,49 @@ let subject='zh';
 let cloudState=null;
 try{ subject=localStorage.getItem(SUBJECT_KEY)==='en' ? 'en' : 'zh'; }catch(e){}
 function subjectName(){ return subject==='en' ? '英语' : '语文'; }
-function currentQuestions(){ return subject==='en' ? EN_QUESTIONS : ZH_QUESTIONS; }
+function defaultBankName(){ return subject==='en' ? '688高频词' : '200个重点实词'; }
+function bankOf(q){ return (q && q.bank) || defaultBankName(); }
+let selectedBank='';
+try{ selectedBank=localStorage.getItem('pvp-arena-bank-'+subject)||''; }catch(e){}
+function allQuestions(){ return subject==='en' ? EN_QUESTIONS : ZH_QUESTIONS; }
+function currentQuestions(){
+  const all=allQuestions();
+  if(!selectedBank) return all;
+  const filtered=all.filter(q=>bankOf(q)===selectedBank);
+  return filtered.length>=5 ? filtered : all;
+}
+function renderBankPick(){
+  const box=$('bankPick'); if(!box) return;
+  const counts=new Map();
+  allQuestions().forEach(q=>counts.set(bankOf(q),(counts.get(bankOf(q))||0)+1));
+  if(selectedBank && !counts.has(selectedBank)) selectedBank='';
+  const esc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const currentLabel=selectedBank
+    ? selectedBank+'（'+counts.get(selectedBank)+' 题）'
+    : '全部题库（'+allQuestions().length+' 题）';
+  const names=['',...counts.keys()];
+  box.innerHTML='<button type="button" class="bank-current" id="bankCurrent">'+
+    '<span>'+esc(currentLabel)+'</span><span class="arrow">▾</span></button>'+
+    '<div class="bank-menu">'+names.map(name=>{
+      const label=name||'全部题库';
+      const count=name?counts.get(name):allQuestions().length;
+      return '<button type="button" class="bank-item'+(name===selectedBank?' on':'')+'" data-bank="'+esc(name)+'">'+
+        '<span>'+esc(label)+(name===selectedBank?' ✓':'')+'</span><span class="count">'+count+' 题</span></button>';
+    }).join('')+'</div>';
+  $('bankCurrent').addEventListener('click',e=>{
+    e.stopPropagation(); box.classList.toggle('open');
+  });
+  box.querySelectorAll('.bank-item').forEach(btn=>btn.addEventListener('click',()=>{
+    selectedBank=btn.dataset.bank||'';
+    try{ localStorage.setItem('pvp-arena-bank-'+subject,selectedBank); }catch(e){}
+    box.classList.remove('open');
+    renderBankPick();
+  }));
+}
+document.addEventListener('click',e=>{
+  const box=$('bankPick');
+  if(box && !box.contains(e.target)) box.classList.remove('open');
+});
 /* 题库以云端为准（老师在 /admin 改完即生效），本地缓存兜底，云端拉不到用内置题库 */
 (function loadCloudQuestions(){
   try{
@@ -1248,6 +1313,7 @@ function currentQuestions(){ return subject==='en' ? EN_QUESTIONS : ZH_QUESTIONS
     if(Array.isArray(bank.zh) && bank.zh.length>=10) ZH_QUESTIONS=bank.zh;
     if(Array.isArray(bank.en) && bank.en.length>=10) EN_QUESTIONS=bank.en;
     try{ localStorage.setItem('pvp-arena-questions',JSON.stringify({zh:ZH_QUESTIONS,en:EN_QUESTIONS,version:bank.version||0})); }catch(e){}
+    if(typeof renderBankPick==='function') renderBankPick();
   }).catch(()=>{});
 })();
 const FEEDBACK_MS = 1900;
@@ -1307,6 +1373,8 @@ function applySubject(next, save=true){
   if(subject==='zh' && nl.value==='蓝方' && nr.value==='绿方'){ nl.value='红方'; nr.value='蓝方'; }
   applyPhoneClass();
   if(save){ try{ localStorage.setItem(SUBJECT_KEY,subject); }catch(e){} }
+  try{ selectedBank=localStorage.getItem('pvp-arena-bank-'+subject)||''; }catch(e){ selectedBank=''; }
+  if(typeof renderBankPick==='function') renderBankPick();
   cloudState=null;
   fetchCloud();
 }
@@ -1864,7 +1932,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) pauseGame
 
 
 /* ---------- 选手名单（全高三 34 班） ---------- */
-const ALL_CLASSES = ["1","2"];
+const ALL_CLASSES = Array.from({length:34}, (_,i)=>String(i+1));
 const ZHOUYUE = ['31','32'];
 const ROSTER_BY_CLASS = {"1": "张三 李四 王五 赵六 钱七 孙八 周九 吴十 郑一 王二 李小明 张小红", "2": "刘一 陈二 杨三 黄四 周五 徐六 孙七 胡八 朱九 高十 林小明 何小红"};
 const PRESET_ROSTER = ALL_CLASSES.flatMap(cls =>
@@ -1953,7 +2021,7 @@ function normalizeData(raw){
       const o=out[key];
       o.wins=(o.wins||0)+(e.wins||0); o.games=(o.games||0)+(e.games||0);
       o.score=(o.score||0)+(e.score||0); o.right=(o.right||0)+(e.right||0);
-      o.tries=(o.tries||0)+(e.tries||0);
+      o.tries=(o.tries||0)+(e.tries||0); o.manualGames=(o.manualGames||0)+(e.manualGames||0); o.manualScore=(o.manualScore||0)+(e.manualScore||0);
       o.bestCombo=Math.max(o.bestCombo||0, e.bestCombo||0);
       if(e.fastestMs!==null && e.fastestMs!==undefined && (o.fastestMs===null || o.fastestMs===undefined || e.fastestMs<o.fastestMs)) o.fastestMs=e.fastestMs;
     }
@@ -2308,7 +2376,7 @@ function recordResult(){
 function lbRowHtml(e,i){
   return '<div class="lb-row'+(i<3?' top'+(i+1):'')+'">'+
     '<span class="rank">'+(i+1)+'</span>'+
-    '<span class="lb-name l">'+esc(e.name)+clsTag(e.cls)+(i===0?' 👑':'')+'</span>'+
+    '<span class="lb-name l">'+esc(e.name)+clsTag(e.cls)+((e.manualGames||0)>0?'<span class="cls-tag" title="含老师录入的线下对局成绩">线下赛</span>':'')+(i===0?' 👑':'')+'</span>'+
     '<span class="num">'+e.wins+'</span>'+
     '<span class="num lb-hide">'+e.games+'</span>'+
     '<span class="num">'+e.score+'</span>'+

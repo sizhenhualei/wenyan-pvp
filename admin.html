@@ -59,6 +59,41 @@
   <button id="btnLogin" style="width:100%;margin-top:16px">进入后台</button>
 </div>
 
+<div class="card hidden" id="uploadCard">
+  <h3 style="margin-top:0">上传新题库文件</h3>
+  <p class="muted">把题库文件（PPT / Word / Excel / PDF / 文本，格式不限）传上来，写清要求，安安会定期检查，自动整理成题目加进网站。处理结果会显示在下面。</p>
+  <div class="row">
+    <div style="flex:2"><label>题库文件</label><input type="file" id="subFile" accept=".ppt,.pptx,.doc,.docx,.xls,.xlsx,.pdf,.csv,.txt,.json"></div>
+    <div><label>题库名称（学生首页可选）</label><input id="subBank" placeholder="如 必修三 Unit 5"></div>
+    <div><label>学科</label><select id="subSubject"><option value="en">英语</option><option value="zh">语文</option></select></div>
+  </div>
+  <label>要求（比如：这是必修三 Unit 5 的单词，混淆选项用形近词，追加到现有题库）</label>
+  <textarea id="subRequirements" rows="3" placeholder="写清这是哪一册哪一单元、追加还是替换、有没有特殊要求…"></textarea>
+  <div class="msg" id="subMsg"></div>
+  <button id="btnSubmitSub" style="margin-top:14px">提交给安安处理</button>
+  <div id="subList" style="margin-top:16px"></div>
+</div>
+
+<div class="card hidden" id="offlineCard">
+  <h3 style="margin-top:0">线下成绩批量导入</h3>
+  <p class="muted">把线下对局的汇总成绩整批加进英雄榜。只能新增、不能覆盖已有成绩；每批必须写来源，导入会记进操作记录，榜上姓名旁会有一个小小的「线下赛」标记。同一批不能重复导入。</p>
+  <div class="row">
+    <div><label>学科</label><select id="impSubject"><option value="zh">语文</option><option value="en">英语</option></select></div>
+    <div style="flex:2"><label>来源说明（必填）</label><input id="impSource" placeholder="如 12月20日31班线下对局汇总"></div>
+    <div><label>或选择 CSV / TSV / TXT 文件</label><input type="file" id="impFile" accept=".csv,.tsv,.txt"></div>
+  </div>
+  <label>汇总数据（一行一个学生，可直接从 Excel 复制粘贴；带表头也行）</label>
+  <textarea id="impText" rows="7" placeholder="班级,姓名,场次,胜场,总分,答对,答题总数,最快秒,最高连对&#10;31,示例甲,4,3,520,38,80,0.62,9&#10;31,示例乙,4,1,410,31,80,0.85,7"></textarea>
+  <p class="muted">必填：班级、姓名、场次、总分。胜场、答对、答题总数、最快秒、最高连对没有就留空或填 0。先点「预览检查」，没问题再确认导入。</p>
+  <div class="msg" id="impMsg"></div>
+  <div id="impPreview" style="overflow-x:auto;margin-top:10px"></div>
+  <div class="row" style="margin-top:14px">
+    <button class="ghost fixed" id="btnImpPreview">预览检查</button>
+    <button class="fixed" id="btnImpImport" disabled style="opacity:.45">确认导入这一批</button>
+  </div>
+  <div id="impHistory" style="margin-top:16px"></div>
+</div>
+
 <div class="card hidden" id="mainCard">
   <div class="tabs">
     <button id="tabEn" class="on">英语单词 <span id="countEn"></span></button>
@@ -86,6 +121,10 @@
     <button class="ghost fixed" id="btnNext">下一页</button>
   </div>
   <hr style="border:0;border-top:1px solid #eceff1;margin:22px 0">
+  <h3>操作记录</h3>
+  <p class="muted">后台每一次登录、保存题库、上传文件、导入线下成绩、改密码都会记在这里（最近 500 条）。</p>
+  <div id="logList" style="max-height:320px;overflow-y:auto"></div>
+  <hr style="border:0;border-top:1px solid #eceff1;margin:22px 0">
   <h3>修改管理员密码</h3>
   <div class="row">
     <input id="oldPassword" type="password" placeholder="旧密码">
@@ -110,6 +149,7 @@
       <div><label>出处</label><input id="fSource" placeholder="如《师说》"></div>
     </div>
   </div>
+  <label>所属题库</label><input id="fBank" placeholder="如 必修三 Unit 5（留空归默认题库）">
   <label>正确答案（中文释义）</label><input id="fAnswer">
   <label>混淆选项 1</label><input id="fOpt1">
   <label>混淆选项 2</label><input id="fOpt2">
@@ -153,6 +193,11 @@ $('password').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnLogin').
 async function enterMain(){
   $('loginCard').classList.add('hidden');
   $('mainCard').classList.remove('hidden');
+  $('uploadCard').classList.remove('hidden');
+  $('offlineCard').classList.remove('hidden');
+  loadSubmissions();
+  loadOfflineImports();
+  loadLogs();
   $('btnLogout').classList.remove('hidden');
   bank=await api('/api/admin/questions');
   render();
@@ -222,6 +267,7 @@ function openEdit(id){
     $('fSentence').value=q?.sentence||''; $('fZhWord').value=q?.word||''; $('fSource').value=q?.source||'';
   }
   const distractors=q?q.options.filter(o=>o!==q.answer):[];
+  $('fBank').value=q?.bank||'';
   $('fAnswer').value=q?.answer||''; $('fOpt1').value=distractors[0]||''; $('fOpt2').value=distractors[1]||'';
   $('editDialog').showModal();
 }
@@ -262,13 +308,13 @@ $('btnSaveEdit').onclick=async()=>{
       q={id:editingId||('en-custom-'+Date.now()),subject:'en',sentence:word,word,
         source:$('fPhonetic').value.trim(),phonetic:$('fPhonetic').value.trim(),
         pos:$('fPos').value.split('/').map(x=>x.trim().replace(/\.$/,'')).filter(Boolean),
-        answer,options:[answer,o1,o2]};
+        answer,options:[answer,o1,o2],bank:$('fBank').value.trim()||undefined};
     }else{
       const sentence=$('fSentence').value.trim(), word=$('fZhWord').value.trim();
       if(!sentence||!word) throw new Error('句子和加点词要填');
       if(!sentence.includes(word)) throw new Error('加点词必须出现在句子里');
       q={id:editingId||('zh-custom-'+Date.now()),subject:'zh',sentence,word,
-        source:$('fSource').value.trim(),answer,options:[answer,o1,o2]};
+        source:$('fSource').value.trim(),answer,options:[answer,o1,o2],bank:$('fBank').value.trim()||undefined};
     }
     const idx=bank[subject].findIndex(x=>x.id===q.id);
     if(idx>=0) bank[subject][idx]=q; else bank[subject].unshift(q);
@@ -301,6 +347,136 @@ $('btnChangePassword').onclick=async()=>{
     showMsg($('mainMsg'),'管理员密码已修改',true);
   }catch(e){ showMsg($('mainMsg'),e.message,false); }
 };
+
+const subStatusText={pending:'⏳ 等待安安处理',processing:'🔄 安安处理中',done:'✅ 已加进题库',failed:'⚠️ 处理失败'};
+async function loadLogs(){
+  try{
+    const {logs}=await api('/api/admin/logs');
+    const names={setup:'首次设置密码',setup_failed:'设置码错误',login:'登录',login_failed:'登录失败',logout:'退出登录',questions_save:'保存题库',submission_upload:'上传题库文件',submission_status:'题库处理状态',offline_import:'线下成绩导入',password_change:'修改密码'};
+    $('logList').innerHTML=logs.length?logs.map(l=>
+      '<div style="padding:8px 0;border-bottom:1px solid #eceff1;font-size:14px">'+
+      '<b>'+esc(names[l.action]||l.action)+'</b> '+esc(l.detail||'')+
+      '<div class="muted" style="font-size:12px">'+new Date(l.at).toLocaleString('zh-CN')+(l.ip?' · '+esc(l.ip):'')+'</div></div>'
+    ).join(''):'<p class="muted">暂无记录</p>';
+  }catch(e){}
+}
+async function loadSubmissions(){
+  try{
+    const {submissions}=await api('/api/admin/submissions');
+    $('subList').innerHTML=submissions.length?'<h4>上传记录</h4>'+submissions.map(x=>
+      '<div style="padding:10px 0;border-bottom:1px solid #eceff1"><b>'+esc(x.filename)+'</b> '+
+      '<span class="muted">'+(x.subject==='en'?'英语':'语文')+(x.bank?' · 题库「'+esc(x.bank)+'」':'')+' · '+new Date(x.createdAt).toLocaleString('zh-CN')+'</span><br>'+
+      '<span>'+(subStatusText[x.status]||x.status)+'</span>'+
+      (x.requirements?'<div class="muted">要求：'+esc(x.requirements)+'</div>':'')+
+      (x.result?'<div class="muted">'+esc(x.result)+'</div>':'')+'</div>').join('')
+      :'<p class="muted">还没有上传记录。</p>';
+  }catch(e){ /* 列表拉不到不挡主功能 */ }
+}
+$('btnSubmitSub').onclick=async()=>{
+  const file=$('subFile').files[0];
+  if(!file){ showMsg($('subMsg'),'先选择题库文件',false); return; }
+  if(file.size>8*1024*1024){ showMsg($('subMsg'),'文件太大了，请控制在 8MB 以内',false); return; }
+  try{
+    const buf=new Uint8Array(await file.arrayBuffer());
+    let bin=''; const chunk=0x8000;
+    for(let i=0;i<buf.length;i+=chunk) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+chunk));
+    await api('/api/admin/submissions',{method:'POST',body:JSON.stringify({
+      filename:file.name,subject:$('subSubject').value,bank:$('subBank').value.trim(),
+      requirements:$('subRequirements').value,contentBase64:btoa(bin)})});
+    $('subFile').value=''; $('subRequirements').value=''; $('subBank').value='';
+    showMsg($('subMsg'),'提交成功，安安检查到后会自动整理进题库，处理结果看下面记录。',true);
+    loadSubmissions();
+  }catch(e){ showMsg($('subMsg'),e.message,false); }
+};
+/* ---------- 线下成绩批量导入 ---------- */
+let impRows=null, impSnapshot='';
+const impAliases={cls:['班级','class','cls'],name:['姓名','名字','name'],games:['场次','games'],wins:['胜场','wins'],score:['总分','得分','score'],right:['答对','right'],tries:['答题总数','出手','tries'],fastestSec:['最快秒','最快一题','fastest'],bestCombo:['最高连对','连对','combo']};
+function parseOffline(){
+  const lines=$('impText').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length) throw new Error('先把汇总数据粘贴进来');
+  const split=line=>line.includes('\t')?line.split('\t'):line.includes(',')?line.split(','):line.includes('，')?line.split('，'):line.split(/\s+/);
+  let cols=['cls','name','games','wins','score','right','tries','fastestSec','bestCombo'], start=0;
+  const head=split(lines[0]).map(x=>x.trim());
+  if(head.some(h=>impAliases.name.includes(h))){
+    cols=head.map(h=>Object.keys(impAliases).find(k=>impAliases[k].includes(h))||'');
+    for(const need of ['cls','name','games','score']) if(!cols.includes(need)) throw new Error('表头缺少必填列：班级、姓名、场次、总分');
+    start=1;
+  }
+  const rows=[], errors=[], seen=new Set();
+  for(let i=start;i<lines.length;i++){
+    const cells=split(lines[i]).map(x=>x.trim()), r={};
+    cols.forEach((c,j)=>{ if(c) r[c]=cells[j]??''; });
+    const line=i-start+1;
+    const num=(v,label,min,max,required)=>{
+      if(v===''||v===undefined){ if(required) errors.push('第 '+line+' 行：'+label+'必填'); return 0; }
+      const n=Number(v);
+      if(!Number.isInteger(n)||n<min||n>max){ errors.push('第 '+line+' 行：'+label+'要是 '+min+'–'+max+' 的整数'); return 0; }
+      return n;
+    };
+    r.cls=num(r.cls,'班级',1,34,true); r.name=String(r.name||'').trim();
+    if(!r.name) errors.push('第 '+line+' 行：姓名不能为空');
+    const key=r.cls+'|'+r.name;
+    if(seen.has(key)) errors.push('第 '+line+' 行：'+r.cls+'班'+r.name+' 重复了，先合并成一行');
+    seen.add(key);
+    r.games=num(r.games,'场次',1,200,true); r.wins=num(r.wins,'胜场',0,200);
+    r.score=num(r.score,'总分',0,200000,true); r.right=num(r.right,'答对',0,10000);
+    r.tries=num(r.tries,'答题总数',0,10000); r.bestCombo=num(r.bestCombo,'最高连对',0,50);
+    if(r.fastestSec===''||r.fastestSec===undefined) r.fastestSec='';
+    else { const f=Number(r.fastestSec); if(!Number.isFinite(f)||f<0||f>4) errors.push('第 '+line+' 行：最快秒要在 0–4 之间'); }
+    if(r.wins>r.games) errors.push('第 '+line+' 行：胜场不能比场次多');
+    if(r.games&&r.score>1000*r.games) errors.push('第 '+line+' 行：总分超过每场 1000 分上限');
+    if(r.right>r.tries) errors.push('第 '+line+' 行：答对不能比答题总数多');
+    if(r.right&&r.score>20*r.right) errors.push('第 '+line+' 行：总分超过答对题数能拿到的上限');
+    rows.push(r);
+  }
+  if(rows.length>500) errors.push('每批最多 500 行');
+  if(errors.length) throw new Error(errors.slice(0,8).join('；'));
+  return rows;
+}
+function impChanged(){ impRows=null; $('btnImpImport').disabled=true; $('btnImpImport').style.opacity=.45; }
+['impText','impSource','impSubject'].forEach(id=>$(id).addEventListener('input',impChanged));
+$('impFile').onchange=async e=>{
+  const file=e.target.files[0]; if(!file) return;
+  $('impText').value=await file.text(); impChanged();
+  showMsg($('impMsg'),'文件已读入，点「预览检查」确认后再导入',true);
+};
+$('btnImpPreview').onclick=()=>{
+  try{
+    if($('impSource').value.trim().length<4) throw new Error('来源说明至少写 4 个字（如：12月20日31班线下对局汇总）');
+    impRows=parseOffline();
+    impSnapshot=JSON.stringify({s:$('impSubject').value,src:$('impSource').value.trim(),t:$('impText').value});
+    const tot=impRows.reduce((a,r)=>({games:a.games+r.games,wins:a.wins+r.wins,score:a.score+r.score}),{games:0,wins:0,score:0});
+    const warn=impRows.filter(r=>r.games&&r.score/r.games>400);
+    $('impPreview').innerHTML='<p class="muted">共 '+impRows.length+' 人，合计 '+tot.games+' 场 / '+tot.wins+' 胜 / '+tot.score+' 分'+
+      (warn.length?'；⚠️ 有 '+warn.length+' 人场均超过 400 分，确认是 50 题局再导入':'')+'</p>'+
+      '<table><thead><tr><th>班级</th><th>姓名</th><th>场次</th><th>胜场</th><th>总分</th><th>答对/总数</th><th>最快秒</th><th>最高连对</th></tr></thead><tbody>'+
+      impRows.slice(0,50).map(r=>'<tr><td>'+r.cls+'班</td><td><b>'+esc(r.name)+'</b></td><td>'+r.games+'</td><td>'+r.wins+'</td><td>'+r.score+'</td><td>'+r.right+'/'+r.tries+'</td><td>'+esc(r.fastestSec||'—')+'</td><td>'+r.bestCombo+'</td></tr>').join('')+
+      '</tbody></table>'+(impRows.length>50?'<p class="muted">只预览前 50 行，导入的是全部 '+impRows.length+' 行</p>':'');
+    $('btnImpImport').disabled=false; $('btnImpImport').style.opacity=1;
+    showMsg($('impMsg'),'检查通过，确认无误后点「确认导入这一批」',true);
+  }catch(e){ impChanged(); $('impPreview').innerHTML=''; showMsg($('impMsg'),e.message,false); }
+};
+$('btnImpImport').onclick=async()=>{
+  const now=JSON.stringify({s:$('impSubject').value,src:$('impSource').value.trim(),t:$('impText').value});
+  if(!impRows||now!==impSnapshot){ showMsg($('impMsg'),'数据改过了，先重新预览检查',false); return; }
+  if(!confirm('确定把这一批 '+impRows.length+' 人的线下成绩加进'+($('impSubject').value==='en'?'英语':'语文')+'英雄榜吗？导入后不能直接撤销。')) return;
+  try{
+    const res=await api('/api/admin/offline-import',{method:'POST',body:JSON.stringify({
+      subject:$('impSubject').value,source:$('impSource').value.trim(),rows:impRows})});
+    showMsg($('impMsg'),'导入成功：'+res.imported+' 人，共 '+res.totals.games+' 场 / '+res.totals.wins+' 胜 / '+res.totals.score+' 分',true);
+    $('impText').value=''; $('impPreview').innerHTML=''; impChanged();
+    loadOfflineImports(); loadLogs();
+  }catch(e){ showMsg($('impMsg'),(e.message||'导入失败'),false); }
+};
+async function loadOfflineImports(){
+  try{
+    const {imports}=await api('/api/admin/offline-imports');
+    $('impHistory').innerHTML=imports.length?'<h4>导入记录</h4>'+imports.map(x=>
+      '<div style="padding:8px 0;border-bottom:1px solid #eceff1;font-size:14px"><b>'+(x.subject==='en'?'英语':'语文')+'</b> '+esc(x.source)+
+      '<div class="muted">'+x.count+' 人 · '+x.totals.games+' 场 / '+x.totals.wins+' 胜 / '+x.totals.score+' 分 · '+new Date(x.at).toLocaleString('zh-CN')+'</div></div>').join('')
+      :'<p class="muted">还没有线下导入记录</p>';
+  }catch(e){}
+}
 init().catch(e=>showMsg($('loginMsg'),e.message,false));
 </script>
 </body>
