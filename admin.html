@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PVP竞技场 · 老师后台</title>
+<link rel="icon" href="/favicon.svg?v=pvp1" type="image/svg+xml">
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,#f7efdb,#eaf5ff);color:#263238;min-height:100vh}
+  header{display:flex;align-items:center;gap:12px;padding:16px 20px;flex-wrap:wrap}
+  header h1{font-size:22px;margin:0} header .sub{color:#607d8b;font-size:13px}
+  header .sp{flex:1}
+  button{border:0;border-radius:10px;padding:9px 16px;font-size:15px;font-weight:700;cursor:pointer;
+    background:#2563a8;color:#fff} button.ghost{background:#fff;color:#37474f;border:1.5px solid #cfd8dc}
+  button.danger{background:#d93025} button.small{padding:5px 10px;font-size:13px;border-radius:8px}
+  input,select,textarea{width:100%;padding:10px 12px;border:1.5px solid #cfd8dc;border-radius:10px;font-size:15px;background:#fff}
+  label{font-size:13px;color:#546e7a;font-weight:700;display:block;margin:12px 0 5px}
+  .card{background:rgba(255,255,255,.92);border-radius:16px;box-shadow:0 10px 30px rgba(38,50,56,.12);
+    padding:20px;margin:0 auto 18px;max-width:980px;width:calc(100% - 28px)}
+  .login{max-width:420px;margin-top:8vh}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{background:#eceff1;color:#37474f} .tabs button.on{background:#2563a8;color:#fff}
+  .tabs button.on.zh{background:#b23a2c}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:1} .row>.fixed{flex:0 0 auto}
+  .msg{margin:12px 0;padding:10px 14px;border-radius:10px;display:none;font-size:14px}
+  .msg.ok{display:block;background:#e8f5e9;color:#2e7d32} .msg.err{display:block;background:#ffebee;color:#b3261e}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 6px;border-bottom:1px solid #eceff1;text-align:left;vertical-align:top}
+  th{color:#78909c;font-size:12px;letter-spacing:.08em}
+  .word{font-weight:800;font-size:16px} .muted{color:#78909c;font-size:12.5px}
+  .ans{color:#2e7d32;font-weight:700}
+  dialog{border:0;border-radius:16px;padding:22px;width:min(560px,calc(100% - 28px));box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(38,50,56,.45)}
+  .hidden{display:none!important}
+  @media(max-width:640px){ th:nth-child(3),td:nth-child(3){display:none} }
+</style>
+</head>
+<body>
+<header>
+  <h1>PVP竞技场 · 老师后台</h1>
+  <span class="sub" id="headSub">题库管理</span>
+  <span class="sp"></span>
+  <button class="ghost hidden" id="btnLogout">退出登录</button>
+</header>
+
+<div class="card login" id="loginCard">
+  <h2 id="loginTitle" style="margin-top:0">管理员登录</h2>
+  <p class="muted" id="loginHint"></p>
+  <div id="setupFields" class="hidden">
+    <label>一次性设置码（安安给你的）</label>
+    <input id="setupCode" autocomplete="off" placeholder="8 位设置码">
+  </div>
+  <label>管理员密码</label>
+  <input id="password" type="password" autocomplete="current-password" placeholder="至少 6 位">
+  <div class="msg" id="loginMsg"></div>
+  <button id="btnLogin" style="width:100%;margin-top:16px">进入后台</button>
+</div>
+
+<div class="card hidden" id="mainCard">
+  <div class="tabs">
+    <button id="tabEn" class="on">英语单词 <span id="countEn"></span></button>
+    <button id="tabZh" class="zh">语文实词 <span id="countZh"></span></button>
+    <span style="flex:1"></span>
+    <button class="ghost" id="btnExport">导出题库</button>
+    <button class="ghost" id="btnImport">导入题库</button>
+    <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+  </div>
+  <div class="row">
+    <input id="search" placeholder="搜索单词 / 释义 / 句子…">
+    <button class="fixed" id="btnAdd">＋ 新增题目</button>
+  </div>
+  <div class="msg" id="mainMsg"></div>
+  <p class="muted" id="listInfo"></p>
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>题目</th><th>正确答案</th><th>混淆选项</th><th style="width:130px">操作</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="ghost fixed" id="btnPrev">上一页</button>
+    <span class="muted" id="pageInfo" style="text-align:center"></span>
+    <button class="ghost fixed" id="btnNext">下一页</button>
+  </div>
+  <hr style="border:0;border-top:1px solid #eceff1;margin:22px 0">
+  <h3>修改管理员密码</h3>
+  <div class="row">
+    <input id="oldPassword" type="password" placeholder="旧密码">
+    <input id="newPassword" type="password" placeholder="新密码（至少 6 位）">
+    <button class="ghost fixed" id="btnChangePassword">修改</button>
+  </div>
+</div>
+
+<dialog id="editDialog">
+  <h3 id="editTitle" style="margin-top:0">编辑题目</h3>
+  <div id="enFields">
+    <label>英文单词</label><input id="fWord">
+    <div class="row">
+      <div><label>音标</label><input id="fPhonetic" placeholder="['wɜːd]"></div>
+      <div><label>词性</label><input id="fPos" placeholder="n. / v. / adj."></div>
+    </div>
+  </div>
+  <div id="zhFields" class="hidden">
+    <label>句子（加点词要出现在句子里）</label><textarea id="fSentence" rows="2"></textarea>
+    <div class="row">
+      <div><label>加点词</label><input id="fZhWord"></div>
+      <div><label>出处</label><input id="fSource" placeholder="如《师说》"></div>
+    </div>
+  </div>
+  <label>正确答案（中文释义）</label><input id="fAnswer">
+  <label>混淆选项 1</label><input id="fOpt1">
+  <label>混淆选项 2</label><input id="fOpt2">
+  <button class="ghost small hidden" id="btnAutoDistractors" style="margin-top:10px">按形近词自动生成混淆选项</button>
+  <div class="msg" id="editMsg"></div>
+  <div class="row" style="margin-top:18px">
+    <button class="ghost" id="btnCancelEdit">取消</button>
+    <button id="btnSaveEdit">保存</button>
+  </div>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+let subject='en', bank={zh:[],en:[]}, page=0, editingId=null, needSetup=false;
+const PAGE_SIZE=30;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function showMsg(el,text,ok){ el.className='msg '+(ok?'ok':'err'); el.textContent=text; }
+async function api(path,opts={}){
+  const r=await fetch(path,{headers:{'content-type':'application/json'},...opts});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error||('请求失败 '+r.status));
+  return data;
+}
+async function init(){
+  const st=await api('/api/admin/status');
+  needSetup=!st.setup;
+  if(st.loggedIn){ enterMain(); return; }
+  $('loginTitle').textContent=needSetup?'首次设置管理员密码':'管理员登录';
+  $('loginHint').textContent=needSetup?'输入安安给的一次性设置码，并设置你自己的管理员密码。设置完成后设置码立即作废。':'输入管理员密码进入题库管理。';
+  $('setupFields').classList.toggle('hidden',!needSetup);
+  $('btnLogin').textContent=needSetup?'设置密码并进入':'进入后台';
+}
+$('btnLogin').onclick=async()=>{
+  try{
+    if(needSetup) await api('/api/admin/setup',{method:'POST',body:JSON.stringify({code:$('setupCode').value,password:$('password').value})});
+    else await api('/api/admin/login',{method:'POST',body:JSON.stringify({password:$('password').value})});
+    enterMain();
+  }catch(e){ showMsg($('loginMsg'),e.message,false); }
+};
+$('password').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnLogin').click(); });
+async function enterMain(){
+  $('loginCard').classList.add('hidden');
+  $('mainCard').classList.remove('hidden');
+  $('btnLogout').classList.remove('hidden');
+  bank=await api('/api/admin/questions');
+  render();
+}
+$('btnLogout').onclick=async()=>{ await api('/api/admin/logout',{method:'POST',body:'{}'}); location.reload(); };
+function setSubject(next){ subject=next; page=0;
+  $('tabEn').classList.toggle('on',subject==='en');
+  $('tabZh').classList.toggle('on',subject==='zh');
+  render();
+}
+$('tabEn').onclick=()=>setSubject('en');
+$('tabZh').onclick=()=>setSubject('zh');
+$('search').oninput=()=>{ page=0; render(); };
+$('btnPrev').onclick=()=>{ if(page>0){page--;render();} };
+$('btnNext').onclick=()=>{ page++; render(); };
+function filtered(){
+  const kw=$('search').value.trim().toLowerCase();
+  const list=bank[subject]||[];
+  if(!kw) return list;
+  return list.filter(q=>[q.word,q.answer,q.sentence,q.source,...q.options].join(' ').toLowerCase().includes(kw));
+}
+function render(){
+  $('countEn').textContent='('+(bank.en?.length||0)+')';
+  $('countZh').textContent='('+(bank.zh?.length||0)+')';
+  const list=filtered();
+  const pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
+  page=Math.min(page,pages-1);
+  const rows=list.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE);
+  $('listInfo').textContent=(subject==='en'?'英语':'语文')+'共 '+(bank[subject]?.length||0)+' 题'+(list.length!==(bank[subject]?.length||0)?'，搜索到 '+list.length+' 题':'')+'。改完保存后，学生刷新页面即用新题库。';
+  $('pageInfo').textContent='第 '+(page+1)+' / '+pages+' 页';
+  $('tbody').innerHTML=rows.map(q=>{
+    const distractors=q.options.filter(o=>o!==q.answer);
+    const title=subject==='en'
+      ? '<span class="word">'+esc(q.word)+'</span> <span class="muted">'+esc(q.phonetic||'')+' '+esc((q.pos||[]).join('/'))+'</span>'
+      : '<span class="word">'+esc(q.word)+'</span><div class="muted">'+esc(q.sentence)+'《'+esc(q.source||'')+'》</div>';
+    return '<tr><td>'+title+'</td><td class="ans">'+esc(q.answer)+'</td><td>'+distractors.map(esc).join('<br>')+'</td>'+
+      '<td><button class="ghost small" data-edit="'+esc(q.id)+'">编辑</button> '+
+      '<button class="danger small" data-del="'+esc(q.id)+'">删除</button></td></tr>';
+  }).join('')||'<tr><td colspan="4" class="muted">没有符合的题目</td></tr>';
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.edit));
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteQuestion(b.dataset.del));
+}
+async function saveBank(message){
+  const res=await api('/api/admin/questions',{method:'PUT',body:JSON.stringify({subject,questions:bank[subject]})});
+  showMsg($('mainMsg'),message+'（云端题库版本 '+res.version+'，共 '+res.count+' 题）',true);
+  render();
+}
+async function deleteQuestion(id){
+  const q=bank[subject].find(x=>x.id===id);
+  if(!confirm('确定删除「'+q.word+'」这道题吗？')) return;
+  bank[subject]=bank[subject].filter(x=>x.id!==id);
+  try{ await saveBank('已删除「'+q.word+'」'); }
+  catch(e){ showMsg($('mainMsg'),e.message,false); bank=await api('/api/admin/questions'); render(); }
+}
+function openEdit(id){
+  editingId=id||null;
+  const q=id?bank[subject].find(x=>x.id===id):null;
+  $('editTitle').textContent=(q?'编辑':'新增')+(subject==='en'?'英语单词':'语文实词');
+  $('enFields').classList.toggle('hidden',subject!=='en');
+  $('zhFields').classList.toggle('hidden',subject!=='zh');
+  $('btnAutoDistractors').classList.toggle('hidden',subject!=='en');
+  $('editMsg').className='msg';
+  if(subject==='en'){
+    $('fWord').value=q?.word||''; $('fPhonetic').value=q?.phonetic||'';
+    $('fPos').value=(q?.pos||[]).join('/');
+  }else{
+    $('fSentence').value=q?.sentence||''; $('fZhWord').value=q?.word||''; $('fSource').value=q?.source||'';
+  }
+  const distractors=q?q.options.filter(o=>o!==q.answer):[];
+  $('fAnswer').value=q?.answer||''; $('fOpt1').value=distractors[0]||''; $('fOpt2').value=distractors[1]||'';
+  $('editDialog').showModal();
+}
+$('btnAdd').onclick=()=>openEdit(null);
+$('btnCancelEdit').onclick=()=>$('editDialog').close();
+function lev(a,b){
+  const dp=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){ let prev=dp[0]; dp[0]=i;
+    for(let j=1;j<=b.length;j++){ const t=dp[j];
+      dp[j]=Math.min(dp[j]+1,dp[j-1]+1,prev+(a[i-1]===b[j-1]?0:1)); prev=t; } }
+  return dp[b.length];
+}
+$('btnAutoDistractors').onclick=()=>{
+  const word=$('fWord').value.trim().toLowerCase(), answer=$('fAnswer').value.trim();
+  if(!word){ showMsg($('editMsg'),'先填英文单词',false); return; }
+  const scored=(bank.en||[]).filter(q=>q.word.toLowerCase()!==word && q.answer!==answer)
+    .map(q=>({q,sim:1-lev(word,q.word.toLowerCase())/Math.max(word.length,q.word.length)}))
+    .sort((a,b)=>b.sim-a.sim);
+  const picked=[];
+  for(const {q} of scored){
+    if(picked.some(p=>p.answer===q.answer)) continue;
+    if(answer && (q.answer.includes(answer)||answer.includes(q.answer))) continue;
+    picked.push(q); if(picked.length===2) break;
+  }
+  if(picked.length<2){ showMsg($('editMsg'),'没找到合适的形近词，请手动填',false); return; }
+  $('fOpt1').value=picked[0].answer; $('fOpt2').value=picked[1].answer;
+  showMsg($('editMsg'),'已按形近词生成：'+picked.map(q=>q.word).join('、'),true);
+};
+$('btnSaveEdit').onclick=async()=>{
+  try{
+    const answer=$('fAnswer').value.trim(), o1=$('fOpt1').value.trim(), o2=$('fOpt2').value.trim();
+    if(!answer||!o1||!o2) throw new Error('正确答案和两个混淆选项都要填');
+    if(new Set([answer,o1,o2]).size!==3) throw new Error('三个选项不能重复');
+    let q;
+    if(subject==='en'){
+      const word=$('fWord').value.trim();
+      if(!word) throw new Error('英文单词要填');
+      q={id:editingId||('en-custom-'+Date.now()),subject:'en',sentence:word,word,
+        source:$('fPhonetic').value.trim(),phonetic:$('fPhonetic').value.trim(),
+        pos:$('fPos').value.split('/').map(x=>x.trim().replace(/\.$/,'')).filter(Boolean),
+        answer,options:[answer,o1,o2]};
+    }else{
+      const sentence=$('fSentence').value.trim(), word=$('fZhWord').value.trim();
+      if(!sentence||!word) throw new Error('句子和加点词要填');
+      if(!sentence.includes(word)) throw new Error('加点词必须出现在句子里');
+      q={id:editingId||('zh-custom-'+Date.now()),subject:'zh',sentence,word,
+        source:$('fSource').value.trim(),answer,options:[answer,o1,o2]};
+    }
+    const idx=bank[subject].findIndex(x=>x.id===q.id);
+    if(idx>=0) bank[subject][idx]=q; else bank[subject].unshift(q);
+    await saveBank('已保存「'+q.word+'」');
+    $('editDialog').close();
+  }catch(e){ showMsg($('editMsg'),e.message,false); }
+};
+$('btnExport').onclick=()=>{
+  const blob=new Blob([JSON.stringify({zh:bank.zh,en:bank.en},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='pvp-questions.json'; a.click(); URL.revokeObjectURL(a.href);
+};
+$('btnImport').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{
+  const file=e.target.files[0]; if(!file) return;
+  try{
+    const data=JSON.parse(await file.text());
+    const list=Array.isArray(data)?data:data[subject];
+    if(!Array.isArray(list)) throw new Error('文件里没有'+(subject==='en'?'英语':'语文')+'题库数组');
+    if(!confirm('导入将覆盖当前'+(subject==='en'?'英语':'语文')+'题库（'+list.length+' 题），确定吗？')) return;
+    bank[subject]=list;
+    await saveBank('题库导入成功');
+  }catch(err){ showMsg($('mainMsg'),err.message,false); bank=await api('/api/admin/questions'); render(); }
+  e.target.value='';
+};
+$('btnChangePassword').onclick=async()=>{
+  try{
+    await api('/api/admin/password',{method:'POST',body:JSON.stringify({oldPassword:$('oldPassword').value,newPassword:$('newPassword').value})});
+    $('oldPassword').value=''; $('newPassword').value='';
+    showMsg($('mainMsg'),'管理员密码已修改',true);
+  }catch(e){ showMsg($('mainMsg'),e.message,false); }
+};
+init().catch(e=>showMsg($('loginMsg'),e.message,false));
+</script>
+</body>
+</html>
