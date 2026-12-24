@@ -38,13 +38,24 @@ following:
 
 For any public deployment or user-facing derivative work, the attribution
 must be visible to users in the interface. In particular, the footer
-"GitHub · Powered by 华蕾" (with the GitHub link pointing to the original
+"Powered by 华蕾 · GitHub" (with the GitHub link pointing to the original
 repository above) must be retained and must not be removed, hidden or
 obscured without the prior written permission of the copyright holder.
 Attribution must also appear in the README or equivalent documentation of
 any redistributed or derivative work. Attribution must not imply endorsement
 by the original creator. Failure to comply with this attribution requirement
 terminates the permission granted under this license.
+
+Additional Requirement — Email Notification
+附加要求——使用前邮件提醒
+
+Anyone who uses this Software must first send a notification email to
+sizhenhualei@163.com stating what they intend to use it for. This is a
+notification only: no approval is required, and use may begin once the
+email has been sent.
+
+任何使用本软件的人，须先向 sizhenhualei@163.com 发送一封提醒邮件，
+说明打算用本项目做什么。只需发送提醒，不用经过审核批准，发送后即可使用。
 
 任何使用、复制、修改、发布、分发、部署或再许可本软件及其衍生作品的人，
 必须清楚标注项目来源和原制作人，标注须同时包含：
@@ -54,7 +65,7 @@ terminates the permission granted under this license.
 3. 原项目来源链接：https://github.com/sizhenhualei/wenyan-pvp
 
 公开部署或面向用户的衍生作品，署名必须在界面中对用户可见。特别是页脚
-「GitHub · Powered by 华蕾」（GitHub 链接指向上述原仓库）必须保留，
+「Powered by 华蕾 · GitHub」（GitHub 链接指向上述原仓库）必须保留，
 未经版权持有人事先书面许可，不得删除、隐藏或遮挡。重新分发或衍生作品的
 README 或同等文档中也必须保留上述署名。署名不得暗示原制作人认可该
 衍生作品。不遵守本署名要求者，本许可证授予的许可自动终止。
