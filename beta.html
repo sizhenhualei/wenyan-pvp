@@ -50,7 +50,7 @@ function tileFitSize(b){
  let tw=ctx.measureText(b.textContent).width||100;
  const est=[...b.textContent].reduce((a,c)=>a+(c.charCodeAt(0)>255?100:/[A-Z]/.test(c)?80:/[iljtf ]/.test(c)?38:/[mw]/.test(c)?92:64),0);
  tw=Math.max(tw,est);if(b.dataset.kind==='zh')tw=Math.ceil(tw/2);else tw=Math.ceil(tw*1.06);
- return Math.min(38,h*0.46,(w-18)*100/tw);
+ return Math.min(56,h*0.56,(w-18)*100/tw);
 }
 function fitAll(){
  const tiles=[...document.querySelectorAll('.tile')];if(!tiles.length)return;
