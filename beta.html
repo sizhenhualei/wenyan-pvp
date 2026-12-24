@@ -21,6 +21,7 @@ h1{margin:4px 0 2px;font-size:clamp(30px,5vw,46px)}h1 .beta{font-size:14px;verti
 .tile.en{font-family:Georgia,serif;background:#f2f9fd}.tile.zh{background:#fffaf0;border-color:#ecd9ae}
 .tile:hover{transform:translateY(-2px)}.tile.sel{background:#2f7fb8;color:#fff;border-color:#2f7fb8;transform:scale(1.04)}
 .tile.gone{opacity:0;transform:scale(.6);pointer-events:none}
+.tile.fresh{opacity:0;transform:translateY(26px) scale(.92)}
 .tile.wrong{animation:shake .35s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .done{text-align:center;font-size:22px;font-weight:800;color:#2e7d4f;padding:18px 0 6px}
 footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
@@ -45,25 +46,18 @@ function makeBoard(title,cls,pool,cols){
  const panel=document.createElement('section');panel.className='panel '+cls;
  const goal=mode==='dual'?20:Infinity;
  panel.innerHTML=`<div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>${mode==='dual'?'/20':''} 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
- const grid=panel.querySelector('.grid');grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;let sel=null,cleared=0,queue=shuffle(pool),qi=0;
+ const grid=panel.querySelector('.grid');grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+ let sel=null,cleared=0,queue=shuffle(pool),qi=0;
  const visible=new Set();
  function nextWord(){while(qi<queue.length&&visible.has(queue[qi].id))qi++;
    if(qi>=queue.length){queue=shuffle(pool);qi=0;while(visible.has(queue[qi].id))qi++}
    return queue[qi++]}
- function fillTile(b,word,kind){
+ function createTile(word,kind){
+   const b=document.createElement('button');
    b.className='tile '+kind;b.textContent=kind==='en'?word.en:word.zh;
    b.dataset.id=word.id;b.dataset.kind=kind;b.dataset.en=word.en;
-   b.style.opacity='0';requestAnimationFrame(()=>{b.style.opacity='1'});
- }
- function spawnPair(slotA,slotB){
-   const w=nextWord();visible.add(w.id);
-   const kinds=Math.random()<.5?['en','zh']:['zh','en'];
-   fillTile(slotA,w,kinds[0]);fillTile(slotB,w,kinds[1]);
- }
- const slots=[];
- for(let i=0;i<pairN*2;i++){const b=document.createElement('button');b.className='tile';grid.appendChild(b);slots.push(b);
    b.onclick=()=>{
-     if(panel.dataset.finished)return;
+     if(panel.dataset.finished||b.classList.contains('gone'))return;
      if(b.dataset.kind==='en')speak(b.dataset.en,b.dataset.id);
      if(!sel){sel=b;b.classList.add('sel');return}
      if(sel===b){sel.classList.remove('sel');sel=null;return}
@@ -74,16 +68,36 @@ function makeBoard(title,cls,pool,cols){
        if(cleared>=goal){panel.dataset.finished=((Date.now()-startAt)/1000).toFixed(1);
          const d=panel.querySelector('.done');d.hidden=false;
          d.textContent=`🎉 消满 20 对！用时 ${panel.dataset.finished} 秒`;checkWin();return}
-       setTimeout(()=>spawnPair(a,b),320);
+       setTimeout(()=>refill(a,b),300);
      }else{
        const a=sel;b.classList.add('wrong');a.classList.add('wrong');
        setTimeout(()=>{b.classList.remove('wrong');a.classList.remove('wrong','sel');if(sel===a)sel=null},360);
      }
    };
+   return b;
  }
- for(let i=0;i<pairN;i++)spawnPair(slots[i*2],slots[i*2+1]);
- // 打乱初始位置
- shuffle(slots).forEach(b=>grid.appendChild(b));
+ function refill(a,b){
+   // FLIP: 记录剩余方块位置，移除消掉的、末尾补新词，其余滑动补位
+   const rest=[...grid.children].filter(t=>t!==a&&t!==b);
+   const before=new Map(rest.map(t=>[t,t.getBoundingClientRect()]));
+   a.remove();b.remove();
+   const w=nextWord();visible.add(w.id);
+   const kinds=Math.random()<.5?['en','zh']:['zh','en'];
+   const fresh=kinds.map(k=>createTile(w,k));
+   fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
+   rest.forEach(t=>{
+     const f=before.get(t),n=t.getBoundingClientRect();
+     const dx=f.left-n.left,dy=f.top-n.top;
+     if(dx||dy){t.style.transition='none';t.style.transform=`translate(${dx}px,${dy}px)`;
+       requestAnimationFrame(()=>{t.style.transition='transform .45s cubic-bezier(.22,.9,.3,1)';t.style.transform='';
+         setTimeout(()=>{t.style.transition=''},480)})}
+   });
+   requestAnimationFrame(()=>fresh.forEach(t=>t.classList.remove('fresh')));
+ }
+ const tiles=[];
+ for(let i=0;i<pairN;i++){const w=nextWord();visible.add(w.id);
+   tiles.push(createTile(w,'en'),createTile(w,'zh'))}
+ shuffle(tiles).forEach(t=>grid.appendChild(t));
  return panel;
 }
 function checkWin(){
