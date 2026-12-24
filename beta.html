@@ -142,7 +142,7 @@ function makeBoard(title,cls,pool,rows,sideIdx){
          sfx('win');const t=+panel.dataset.finished,per=t/goal;
          const title=per<=2?'⚡ 闪电侠':per<=3.5?'🔥 消消乐高手':per<=5?'👍 眼疾手快':'🌱 继续加油';
          d.innerHTML=`🎉 ${title}！消满 ${goal} 对，用时 ${t} 秒<button onclick="again()">再来一局</button>`;
-         recordBeta(players[sideIdx||0],goal,t);checkWin();return}
+         recordBeta(players[sideIdx||0],goal,t);document.getElementById('randBtn').hidden=false;checkWin();return}
        if(infinite)setTimeout(()=>refill(a,b),300);else setTimeout(()=>{a.remove();b.remove();layout(true);fitAll()},300);
      }else{
        sfx('bad');const a=sel;b.classList.add('wrong');a.classList.add('wrong');
@@ -199,7 +199,7 @@ function makeBoard(title,cls,pool,rows,sideIdx){
  layout(false);
  return panel;
 }
-function again(){started=true;document.getElementById('startBtn').textContent='重新开始 ↻';document.getElementById('endBtn').hidden=!infinite;start()}
+function again(){started=true;document.getElementById('randBtn').hidden=true;document.getElementById('startBtn').textContent='重新开始 ↻';document.getElementById('endBtn').hidden=!infinite;start()}
 function recordBeta(name,pairs,time){
  if(name&&name!=='甲'&&name!=='乙')fetch('/api/beta/record',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,mode,pairs,time})}).catch(()=>{});
 }
@@ -245,9 +245,9 @@ document.getElementById('modeSeg').onclick=e=>{if(e.target.tagName!=='BUTTON')re
  mode=e.target.dataset.mode;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';;start()};
 document.getElementById('infiniteSwitch').onclick=e=>{infinite=!infinite;e.currentTarget.classList.toggle('on',infinite);started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';start()};
 document.getElementById('randBtn').onclick=()=>randomPick();
-document.getElementById('startBtn').onclick=e=>{started=true;e.currentTarget.textContent='重新开始 ↻';document.getElementById('endBtn').hidden=!infinite;start()};
+document.getElementById('startBtn').onclick=e=>{started=true;document.getElementById('randBtn').hidden=true;e.currentTarget.textContent='重新开始 ↻';document.getElementById('endBtn').hidden=!infinite;start()};
 function endBattle(){
- clearInterval(timer);document.getElementById('endBtn').hidden=true;
+ clearInterval(timer);document.getElementById('endBtn').hidden=true;document.getElementById('randBtn').hidden=false;
  const ps=[...boardsEl.querySelectorAll('.panel')],t=((Date.now()-startAt)/1000).toFixed(1);
  const counts=ps.map(p=>+p.querySelector('.cleared').textContent);
  let winner=0;if(mode==='dual'&&counts[1]>counts[0])winner=1;
