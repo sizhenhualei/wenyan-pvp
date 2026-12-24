@@ -29,7 +29,7 @@
       repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(120,95,60,.025) 3px, rgba(120,95,60,.025) 4px),
       repeating-linear-gradient(90deg, transparent, transparent 5px, rgba(120,95,60,.016) 5px, rgba(120,95,60,.016) 6px),
       linear-gradient(180deg,#f8f1de,var(--paper) 55%,var(--paper2));
-    color:var(--ink);height:100dvh;overflow:hidden;touch-action:none;
+    color:var(--ink);height:100vh;height:100dvh;overflow:hidden;touch-action:none;
   }
   /* 远山水墨 */
   body::before,body::after{content:"";position:fixed;left:0;right:0;bottom:0;pointer-events:none;z-index:0}
@@ -38,7 +38,7 @@
   body::after{height:17vh;opacity:.20;background:linear-gradient(180deg,#7b8b7a,#57685a);
     clip-path:polygon(0 62%,9% 36%,17% 58%,26% 28%,35% 56%,44% 34%,53% 60%,62% 26%,71% 54%,79% 32%,87% 58%,94% 38%,100% 56%,100% 100%,0 100%)}
   button{font-family:inherit;cursor:pointer;touch-action:manipulation}
-  .screen{display:none;height:100dvh;flex-direction:column;padding:1.5vh 1.5vw;gap:1.4vh;position:relative;z-index:1}
+  .screen{display:none;height:100vh;height:100dvh;flex-direction:column;padding:1.5vh 1.5vw;gap:1.4vh;position:relative;z-index:1}
   .screen.active{display:flex;animation:screenIn .45s cubic-bezier(.2,.9,.25,1)}
   @keyframes screenIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   .serif{font-family:"STKaiti","KaiTi","Songti SC",serif}
@@ -400,7 +400,7 @@
   .lb-head{color:var(--gold);font-weight:800;letter-spacing:.18em;font-size:clamp(13px,min(1.2vw,2.1vh),19px);
     padding-bottom:1vh;border-bottom:2px solid rgba(184,134,59,.5);text-align:center}
   .lb-head .l,.lb-row .l{text-align:left}
-  .lb-list{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y}
+  .lb-list{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
   .lb-row{padding:1.05vh .4em;font-size:clamp(17px,min(1.65vw,3vh),28px);text-align:center;border-bottom:1px dashed rgba(160,135,95,.45)}
   .lb-row .rank{width:1.9em;height:1.9em;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
     font-weight:800;background:rgba(120,95,60,.14);color:var(--ink2);font-size:.92em}
