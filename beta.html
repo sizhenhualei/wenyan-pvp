@@ -60,7 +60,7 @@ footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
 <header><a class="backbtn" href="/">← 返回</a><button class="lbbtn" id="lbBtn">🏆 排行榜</button><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
-<p class="sub">每人两列：英文中文混排，左右各选一个配对消除。无限模式消掉一直补新词，没有总数；关掉则消完这一板结束，双人先消完获胜。</p></header>
+<p class="sub">每人两列：英文中文混排，左右各选一个配对消除。无限模式倒计时 60 秒一直补新词，看谁消得多；关掉则消完这一板结束，双人先消完获胜。</p></header>
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
 <div class="switch on" id="infiniteSwitch"><span>无限模式</span><span class="track"></span></div>
@@ -233,15 +233,17 @@ function start(){
  else boardsEl.append(makeBoard(players[0]==='甲'?'单人挑战':players[0],'right',pool,rows,0));
  requestAnimationFrame(fitAll);
  if(!started)return;
- timer=setInterval(()=>{const s=((Date.now()-startAt)/1000).toFixed(1);
-   boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s})},100);
+ timer=setInterval(()=>{const el=(Date.now()-startAt)/1000;
+   const s=infinite?Math.max(0,60-el).toFixed(1):el.toFixed(1);
+   boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s});
+   if(infinite&&el>=60)endBattle();},100);
 }
 document.getElementById('modeSeg').onclick=e=>{if(e.target.tagName!=='BUTTON')return;
  mode=e.target.dataset.mode;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';;start()};
 document.getElementById('infiniteSwitch').onclick=e=>{infinite=!infinite;e.currentTarget.classList.toggle('on',infinite);started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';start()};
 document.getElementById('randBtn').onclick=()=>randomPick();
 document.getElementById('startBtn').onclick=e=>{started=true;e.currentTarget.textContent='重新开始 ↻';document.getElementById('endBtn').hidden=!infinite;start()};
-document.getElementById('endBtn').onclick=()=>{
+function endBattle(){
  clearInterval(timer);document.getElementById('endBtn').hidden=true;
  const ps=[...boardsEl.children],t=((Date.now()-startAt)/1000).toFixed(1);
  const counts=ps.map(p=>+p.querySelector('.cleared').textContent);
@@ -251,7 +253,8 @@ document.getElementById('endBtn').onclick=()=>{
    const title=per<=2?'⚡ 闪电侠':per<=3.5?'🔥 消消乐高手':per<=5?'👍 眼疾手快':'🌱 继续加油';
    d.innerHTML=(mode==='dual'?(counts[0]===counts[1]?'🤝 平局！':(i===winner?'🏆 获胜！':'惜败'))+'　':'🎉 ')+title+`！消了 ${counts[i]} 对，用时 ${t} 秒<button onclick="again()">再来一局</button>`});
  recordBeta(players[winner],counts[winner],+t);
-};
+}
+document.getElementById('endBtn').onclick=endBattle;
 document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
 function myClass(){try{return localStorage.getItem('wenyan-pvp-device-cls')||''}catch(e){return ''}}
 function classRoster(){const c=myClass();const r=c?roster.filter(x=>String(x.cls||'')===String(c)):roster;return r.length?r:roster}
