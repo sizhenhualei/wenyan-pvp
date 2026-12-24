@@ -1,7 +1,9 @@
-MIT License with Claude Restriction
-MIT 许可证（附 Claude 禁用条款）
+MIT License with Attribution Requirement and Claude Restriction
+MIT 许可证（附署名要求与 Claude 禁用条款）
 
-Copyright (c) 2026 sizhenhualei
+Copyright (c) 2026 华蕾 (sizhenhualei)
+Original project: PVP竞技场 (wenyan-pvp)
+Source: https://github.com/sizhenhualei/wenyan-pvp
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,6 +22,43 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Additional Requirement — Attribution
+附加要求——必须标注来源与原制作人
+
+Anyone who uses, copies, modifies, publishes, distributes, deploys or
+sublicenses this Software or any derivative work must clearly attribute the
+original project and its creator. The attribution must include all of the
+following:
+
+1. The original project name: PVP竞技场 (wenyan-pvp);
+2. The original creator: 华蕾 (sizhenhualei);
+3. A link to the original source:
+   https://github.com/sizhenhualei/wenyan-pvp
+
+For any public deployment or user-facing derivative work, the attribution
+must be visible to users in the interface. In particular, the footer
+"GitHub · Powered by 华蕾" (with the GitHub link pointing to the original
+repository above) must be retained and must not be removed, hidden or
+obscured without the prior written permission of the copyright holder.
+Attribution must also appear in the README or equivalent documentation of
+any redistributed or derivative work. Attribution must not imply endorsement
+by the original creator. Failure to comply with this attribution requirement
+terminates the permission granted under this license.
+
+任何使用、复制、修改、发布、分发、部署或再许可本软件及其衍生作品的人，
+必须清楚标注项目来源和原制作人，标注须同时包含：
+
+1. 原项目名称：PVP竞技场（wenyan-pvp）；
+2. 原制作人：华蕾（sizhenhualei）；
+3. 原项目来源链接：https://github.com/sizhenhualei/wenyan-pvp
+
+公开部署或面向用户的衍生作品，署名必须在界面中对用户可见。特别是页脚
+「GitHub · Powered by 华蕾」（GitHub 链接指向上述原仓库）必须保留，
+未经版权持有人事先书面许可，不得删除、隐藏或遮挡。重新分发或衍生作品的
+README 或同等文档中也必须保留上述署名。署名不得暗示原制作人认可该
+衍生作品。不遵守本署名要求者，本许可证授予的许可自动终止。
+
 
 Additional Restriction — Claude Prohibition
 附加限制——禁止 Claude 使用
