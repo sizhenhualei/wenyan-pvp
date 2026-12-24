@@ -121,7 +121,7 @@ function makeBoard(title,cls,pool,rows){
  function layout(animate){
    const ens=[...grid.querySelectorAll('.tile[data-col="1"]')],zhs=[...grid.querySelectorAll('.tile[data-col="2"]')];
    const before=new Map();
-   if(animate)[...ens,...zhs].forEach(t=>before.set(t,t.getBoundingClientRect()));
+   if(animate)[...ens,...zhs].forEach(t=>{if(!t.classList.contains('fresh'))before.set(t,t.getBoundingClientRect())});
    ens.forEach((t,i)=>t.style.gridRow=i+1);
    zhs.forEach((t,i)=>t.style.gridRow=i+1);
    if(animate)[...ens,...zhs].forEach(t=>{
