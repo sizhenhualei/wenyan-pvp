@@ -17,7 +17,7 @@ h1{margin:4px 0 2px;font-size:clamp(30px,5vw,46px)}h1 .beta{font-size:14px;verti
 .phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:800;font-size:19px}
 .phead .stat{font-size:15px;color:#4c7089;font-weight:700}
 .grid{display:grid;gap:10px;flex:1;min-height:0;grid-auto-rows:1fr}
-.tile{min-height:0;height:100%;border-radius:16px;border:2px solid #b9d4e6;background:#fff;font-size:clamp(16px,2.2vw,21px);font-weight:700;color:#17384f;cursor:pointer;padding:8px;transition:transform .15s,background .15s,opacity .3s;word-break:break-word}
+.tile{min-height:0;height:100%;border-radius:16px;border:2px solid #b9d4e6;background:#fff;font-size:clamp(16px,2.2vw,21px);font-weight:700;color:#17384f;cursor:pointer;padding:8px;transition:transform .15s,background .15s,opacity .3s;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .tile.en{font-family:Georgia,serif;background:#f2f9fd}.tile.zh{background:#fffaf0;border-color:#ecd9ae}
 .tile:hover{transform:translateY(-2px)}.tile.sel{background:#2f7fb8;color:#fff;border-color:#2f7fb8;transform:scale(1.04)}
 .tile.gone{opacity:0;transform:scale(.6);pointer-events:none}
@@ -42,6 +42,14 @@ function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Ma
 let audioEl=null;
 function speak(t,id){try{if(audioEl)audioEl.pause();audioEl=new Audio('audio/'+id+'.mp3');audioEl.play().catch(()=>tts(t))}catch(e){tts(t)}}
 function tts(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function fitTile(b){
+ const w=b.clientWidth,h=b.clientHeight;if(!w||!h)return;
+ let size=Math.max(13,Math.min(30,h*0.42));
+ b.style.fontSize=size+'px';
+ while(b.scrollWidth>w-14&&size>11){size-=1;b.style.fontSize=size+'px'}
+}
+function fitAll(){document.querySelectorAll('.tile').forEach(fitTile)}
+addEventListener('resize',()=>requestAnimationFrame(fitAll));
 function makeBoard(title,cls,pool,cols){
  const panel=document.createElement('section');panel.className='panel '+cls;
  const goal=mode==='dual'?20:Infinity;
@@ -92,7 +100,7 @@ function makeBoard(title,cls,pool,cols){
        requestAnimationFrame(()=>{t.style.transition='transform .45s cubic-bezier(.22,.9,.3,1)';t.style.transform='';
          setTimeout(()=>{t.style.transition=''},480)})}
    });
-   requestAnimationFrame(()=>fresh.forEach(t=>t.classList.remove('fresh')));
+   requestAnimationFrame(()=>{fresh.forEach(t=>{t.classList.remove('fresh');fitTile(t)})});
  }
  const tiles=[];
  for(let i=0;i<pairN;i++){const w=nextWord();visible.add(w.id);
@@ -121,6 +129,7 @@ function start(){
  boardsEl.className='boards'+(mode==='dual'?' dual':'');boardsEl.innerHTML='';
  if(mode==='dual'){boardsEl.append(makeBoard('甲','left',pool,cols),makeBoard('乙','right',pool,cols))}
  else boardsEl.append(makeBoard('单人挑战 · 无限模式','right',pool,cols));
+ requestAnimationFrame(fitAll);
  timer=setInterval(()=>{const s=((Date.now()-startAt)/1000).toFixed(1);
    boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s})},100);
 }
