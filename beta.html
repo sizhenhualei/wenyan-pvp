@@ -15,7 +15,15 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 .switch .track{width:44px;height:24px;border-radius:999px;background:#c3dcee;position:relative;transition:background .2s;flex:none}
 .switch .track:after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .switch.on{color:#17384f}.switch.on .track{background:#2f7fb8}.switch.on .track:after{left:23px}
-.panel{position:relative}.overlay[hidden]{display:none!important}.overlay{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(238,246,251,.72);backdrop-filter:blur(3px);border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#2f7fb8;z-index:3;text-align:center;padding:20px}
+.panel{position:relative}.overlay[hidden]{display:none!important}.overlay{position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(160deg,#ffffff,#e8f3fb);border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:3;text-align:center;padding:20px}
+.overlay .side{font-size:17px;font-weight:800;color:#4c7089;letter-spacing:4px}
+.overlay .pname{font-size:52px;font-weight:900;color:#17384f}
+.overlay button{border:0;border-radius:999px;padding:13px 30px;font-size:19px;font-weight:800;cursor:pointer}
+.overlay .pick{background:#2f7fb8;color:#fff;box-shadow:0 5px 16px rgba(47,127,184,.35)}
+.overlay .rand{background:#fff7e8;border:2px solid #e8b34b;color:#8a5a00}
+.overlay .hint{font-size:16px;color:#6d93ab;font-weight:700}
+.backbtn{position:absolute;top:10px;left:12px;z-index:6;text-decoration:none;background:#fff;border:2px solid #b9d4e6;border-radius:999px;padding:8px 18px;font-size:16px;font-weight:800;color:#17384f;box-shadow:0 4px 12px rgba(37,99,168,.18)}
+header{position:relative}
 @media(max-width:760px){.controls{gap:6px}.seg button{padding:8px 10px;font-size:14px;white-space:nowrap}.btn{padding:9px 12px;font-size:14px;white-space:nowrap}.switch{padding:5px 8px;font-size:13px;white-space:nowrap;gap:5px}.switch .track{width:36px}.switch.on .track:after{left:15px}}
 .boards{display:grid;grid-template-columns:1fr;gap:12px;flex:1;min-height:0;width:100%;height:100%}.boards.dual{grid-template-columns:1fr 1fr}
 .panel{background:rgba(255,255,255,.82);border:2px solid #c3dcee;border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(38,90,125,.12);display:flex;flex-direction:column;min-height:0}
@@ -46,13 +54,12 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
-<header><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
+<header><a class="backbtn" href="/">← 返回</a><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
 <p class="sub">每人两列：英文中文混排，左右各选一个配对消除。无限模式消掉补新词，双人先消满 20 对获胜；关掉则消完这一板结束。</p></header>
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
 <div class="switch on" id="infiniteSwitch"><span>无限模式</span><span class="track"></span></div>
 <button class="btn" id="startBtn">开始游戏 ▶</button></div>
-<div class="pickbar" id="pickbar"></div>
 <div class="boards" id="boards"></div>
 <div class="picker" id="picker" hidden><div class="picker-card"><h3 id="pickerTitle">点选选手</h3><div class="chips" id="pickerChips"></div></div></div>
 <footer>GitHub · Powered by 华蕾 · Beta 测试版</footer></div>
@@ -94,10 +101,12 @@ function fitAll(){
 }
 function fitTile(){fitAll()}
 addEventListener('resize',()=>requestAnimationFrame(fitAll));
-function makeBoard(title,cls,pool,rows){
+function makeBoard(title,cls,pool,rows,sideIdx){
  const panel=document.createElement('section');panel.className='panel '+cls;
  const goal=infinite?(mode==='dual'?20:Infinity):rows;
- panel.innerHTML=`<div class="overlay" ${started?'hidden':''}>点「开始游戏」开始</div><div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>${infinite&&mode==='dual'?'/20':''} 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
+ panel.innerHTML=`<div class="overlay" ${started?'hidden':''}><div class="side">${mode==='dual'?(sideIdx?'右 方':'左 方'):'选 手'}</div><div class="pname">${title}</div><button class="pick">👆 点选选手</button><button class="rand">🎲 随机抽人</button><div class="hint">选好人后点上方「开始游戏」</div></div><div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>${infinite&&mode==='dual'?'/20':''} 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
+ panel.querySelector('.overlay .pick').onclick=()=>openPicker(sideIdx||0);
+ panel.querySelector('.overlay .rand').onclick=()=>randomPick();
  const grid=panel.querySelector('.grid');
  grid.style.gridTemplateColumns='1fr 1fr';grid.style.gridTemplateRows=`repeat(${rows},1fr)`;
  let sel=null,cleared=0,queue=shuffle(pool),qi=0;
@@ -199,15 +208,15 @@ function start(){
  const rows=mode==='dual'?(wide?8:5):8;
  const pool=WORDS;
  boardsEl.className='boards'+(mode==='dual'?' dual':'');boardsEl.innerHTML='';
- if(mode==='dual'){boardsEl.append(makeBoard(players[0],'left',pool,rows),makeBoard(players[1],'right',pool,rows))}
- else boardsEl.append(makeBoard(players[0]==='甲'?'单人挑战':players[0],'right',pool,rows));
+ if(mode==='dual'){boardsEl.append(makeBoard(players[0],'left',pool,rows,0),makeBoard(players[1],'right',pool,rows,1))}
+ else boardsEl.append(makeBoard(players[0]==='甲'?'单人挑战':players[0],'right',pool,rows,0));
  requestAnimationFrame(fitAll);
  if(!started)return;
  timer=setInterval(()=>{const s=((Date.now()-startAt)/1000).toFixed(1);
    boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s})},100);
 }
 document.getElementById('modeSeg').onclick=e=>{if(e.target.tagName!=='BUTTON')return;
- mode=e.target.dataset.mode;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';renderPickbar();start()};
+ mode=e.target.dataset.mode;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';;start()};
 document.getElementById('infiniteSwitch').onclick=e=>{infinite=!infinite;e.currentTarget.classList.toggle('on',infinite);started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';start()};
 document.getElementById('startBtn').onclick=e=>{started=true;e.currentTarget.textContent='重新开始 ↻';start()};
 document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
