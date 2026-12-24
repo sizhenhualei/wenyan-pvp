@@ -434,6 +434,23 @@ export default {
       return handleAdmin(request, env, url);
     }
 
+    if (url.pathname === '/api/beta/leaderboard' && request.method === 'GET') {
+      const raw = await env.LB_KV.get('beta-lb-v1');
+      return json({ list: raw ? JSON.parse(raw) : [] });
+    }
+    if (url.pathname === '/api/beta/record' && request.method === 'POST') {
+      let body; try { body = await request.json(); } catch { return json({ error: 'bad json' }, 400); }
+      const name = String(body.name || '').slice(0, 12);
+      const pairs = Math.min(999, Math.max(0, Number(body.pairs) || 0));
+      const time = Math.min(9999, Math.max(0, Number(body.time) || 0));
+      if (!name || !pairs || !time) return json({ error: 'bad record' }, 400);
+      const raw = await env.LB_KV.get('beta-lb-v1');
+      const list = raw ? JSON.parse(raw) : [];
+      list.push({ name, mode: body.mode === 'dual' ? 'dual' : 'single', pairs, time, at: Date.now() });
+      list.sort((a, b) => b.pairs - a.pairs || a.time - b.time);
+      await env.LB_KV.put('beta-lb-v1', JSON.stringify(list.slice(0, 200)));
+      return json({ ok: true });
+    }
     if (url.pathname === '/api/leaderboard' && request.method === 'GET') {
       const subject = normSubject(url.searchParams.get('subject'));
       return json(view(await load(env), subject));

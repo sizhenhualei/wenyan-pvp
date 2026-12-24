@@ -23,6 +23,9 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 .overlay .pick{background:#2f7fb8;color:#fff;box-shadow:0 5px 16px rgba(47,127,184,.35)}
 .overlay .rand{background:#fff7e8;border:2px solid #e8b34b;color:#8a5a00}
 .overlay .hint{font-size:16px;color:#6d93ab;font-weight:700}
+.lbbtn{position:absolute;top:10px;right:12px;z-index:6;background:#fff7e8;border:2px solid #e8b34b;border-radius:999px;padding:8px 18px;font-size:16px;font-weight:800;color:#8a5a00;cursor:pointer;box-shadow:0 4px 12px rgba(232,179,75,.3)}
+.lbrow{display:flex;justify-content:space-between;padding:9px 6px;border-bottom:1px solid #e3eef6;font-size:17px;font-weight:700;color:#17384f}
+.done button{border:0;border-radius:999px;padding:10px 26px;font-size:17px;font-weight:800;background:#e4572e;color:#fff;cursor:pointer;margin-left:10px}
 .backbtn{position:absolute;top:10px;left:12px;z-index:6;text-decoration:none;background:#fff;border:2px solid #b9d4e6;border-radius:999px;padding:8px 18px;font-size:16px;font-weight:800;color:#17384f;box-shadow:0 4px 12px rgba(37,99,168,.18)}
 header{position:relative}
 @media(max-width:760px){.controls{gap:6px}.seg button{padding:8px 10px;font-size:14px;white-space:nowrap}.btn{padding:9px 12px;font-size:14px;white-space:nowrap}.switch{padding:5px 8px;font-size:13px;white-space:nowrap;gap:5px}.switch .track{width:36px}.switch.on .track:after{left:15px}}
@@ -55,13 +58,14 @@ header{position:relative}
 footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
-<header><a class="backbtn" href="/">← 返回</a><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
+<header><a class="backbtn" href="/">← 返回</a><button class="lbbtn" id="lbBtn">🏆 排行榜</button><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
 <p class="sub">每人两列：英文中文混排，左右各选一个配对消除。无限模式消掉补新词，双人先消满 20 对获胜；关掉则消完这一板结束。</p></header>
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
 <div class="switch on" id="infiniteSwitch"><span>无限模式</span><span class="track"></span></div>
 <button class="btn randbtn" id="randBtn">🎲 一键随机抽人</button><button class="btn" id="startBtn">开始游戏 ▶</button></div>
 <div class="boards" id="boards"></div>
+<div class="picker" id="lbBox" hidden><div class="picker-card"><h3>🏆 单词消消乐排行榜</h3><div id="lbList">加载中…</div></div></div>
 <div class="picker" id="picker" hidden><div class="picker-card"><h3 id="pickerTitle">点选选手</h3><div class="chips" id="pickerChips"></div></div></div>
 <footer>GitHub · Powered by 华蕾 · Beta 测试版</footer></div>
 <script>
@@ -134,7 +138,10 @@ function makeBoard(title,cls,pool,rows,sideIdx){
        a.classList.add('gone');b.classList.add('gone');
        if(cleared>=goal){panel.dataset.finished=((Date.now()-startAt)/1000).toFixed(1);
          const d=panel.querySelector('.done');d.hidden=false;
-         sfx('win');d.textContent=`🎉 消满 ${goal} 对！用时 ${panel.dataset.finished} 秒`;checkWin();return}
+         sfx('win');const t=+panel.dataset.finished,per=t/goal;
+         const title=per<=2?'⚡ 闪电侠':per<=3.5?'🔥 消消乐高手':per<=5?'👍 眼疾手快':'🌱 继续加油';
+         d.innerHTML=`🎉 ${title}！消满 ${goal} 对，用时 ${t} 秒<button onclick="again()">再来一局</button>`;
+         recordBeta(players[sideIdx||0],goal,t);checkWin();return}
        if(infinite)setTimeout(()=>refill(a,b),300);else setTimeout(()=>{a.remove();b.remove();layout(true);fitAll()},300);
      }else{
        sfx('bad');const a=sel;b.classList.add('wrong');a.classList.add('wrong');
@@ -191,6 +198,18 @@ function makeBoard(title,cls,pool,rows,sideIdx){
  layout(false);
  return panel;
 }
+function again(){started=true;document.getElementById('startBtn').textContent='重新开始 ↻';start()}
+function recordBeta(name,pairs,time){
+ if(name&&name!=='甲'&&name!=='乙')fetch('/api/beta/record',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,mode,pairs,time})}).catch(()=>{});
+}
+document.getElementById('lbBtn').onclick=async()=>{
+ const box=document.getElementById('lbBox'),list=document.getElementById('lbList');
+ box.hidden=false;list.textContent='加载中…';
+ try{const d=await (await fetch('/api/beta/leaderboard')).json();
+  list.innerHTML=(d.list||[]).length?d.list.slice(0,30).map((x,i)=>`<div class="lbrow"><span>${i+1}. ${x.name} <small>${x.mode==='dual'?'双人':'单人'}</small></span><span>${x.pairs} 对 · ${x.time} 秒</span></div>`).join(''):'还没有成绩，打完一局就上榜啦';
+ }catch(e){list.textContent='排行榜加载失败'}
+ box.onclick=e=>{if(e.target===box)box.hidden=true};
+};
 function checkWin(){
  const ps=[...boardsEl.children];
  if(mode==='dual'){
