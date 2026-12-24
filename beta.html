@@ -272,7 +272,7 @@ function openPicker(side){
  const box=document.getElementById('picker'),chips=document.getElementById('pickerChips');
  document.getElementById('pickerTitle').textContent=(mode==='dual'?(side?'右方':'左方'):'选手')+'点选（先选姓，再选名）';
  box.hidden=false;
- const r=classRoster();const surnames=[...new Set(r.map(x=>x.name[0]))];
+ const r=classRoster();const surnames=[...new Set(r.map(x=>x.name[0]))].sort((a,b)=>a.localeCompare(b,'zh-Hans-CN-u-co-pinyin'));
  chips.innerHTML=surnames.map(sn=>`<button data-sn="${sn}">${sn}</button>`).join('')||'<span>名单加载中…</span>';
  chips.querySelectorAll('button').forEach(b=>b.onclick=()=>{
    const names=r.filter(x=>x.name[0]===b.dataset.sn);
