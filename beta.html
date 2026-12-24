@@ -29,7 +29,7 @@ footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
 <header><div class="kicker">PVP竞技场</div><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
-<p class="sub">每人两列：左边英文、右边中文，左右各选一个配对消除，马上补上新词。双人先消满 20 对获胜。</p></header>
+<p class="sub">每人两列：英文中文混排，左右各选一个配对消除，马上补上新词。双人先消满 20 对获胜。</p></header>
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
 <button class="btn" id="restart">换一批 ↻</button></div>
@@ -72,17 +72,17 @@ function makeBoard(title,cls,pool,rows){
      if(!visible.has(w.id)){qi=(qi+k+1)%queue.length;visible.add(w.id);return w}}
    queue=shuffle(pool);qi=0;return nextWord();
  }
- function createTile(word,kind){
+ function createTile(word,kind,col){
    const b=document.createElement('button');
    b.className='tile '+kind;b.textContent=kind==='en'?word.en:word.zh;
    b.dataset.id=word.id;b.dataset.kind=kind;b.dataset.en=word.en;
-   b.style.gridColumn=kind==='en'?'1':'2';
+   b.dataset.col=col;b.style.gridColumn=col;
    b.onclick=()=>{
      if(panel.dataset.finished||b.classList.contains('gone'))return;
      if(b.dataset.kind==='en')speak(b.dataset.en,b.dataset.id);
      if(!sel){sel=b;b.classList.add('sel');return}
      if(sel===b){sel.classList.remove('sel');sel=null;return}
-     if(sel.dataset.kind===b.dataset.kind){sel.classList.remove('sel');sel=b;b.classList.add('sel');return}
+     if(sel.dataset.col===b.dataset.col){sel.classList.remove('sel');sel=b;b.classList.add('sel');return}
      if(sel.dataset.id===b.dataset.id){
        const a=sel;sel=null;cleared++;visible.delete(b.dataset.id);
        panel.querySelector('.cleared').textContent=cleared;
@@ -99,7 +99,7 @@ function makeBoard(title,cls,pool,rows){
    return b;
  }
  function layout(animate){
-   const ens=[...grid.querySelectorAll('.tile.en')],zhs=[...grid.querySelectorAll('.tile.zh')];
+   const ens=[...grid.querySelectorAll('.tile[data-col="1"]')],zhs=[...grid.querySelectorAll('.tile[data-col="2"]')];
    const before=new Map();
    if(animate)[...ens,...zhs].forEach(t=>before.set(t,t.getBoundingClientRect()));
    ens.forEach((t,i)=>t.style.gridRow=i+1);
@@ -118,14 +118,17 @@ function makeBoard(title,cls,pool,rows){
    let enW,zhW;
    if(pendingMate){enW=pendingMate.enW;zhW=pendingMate.zhW;pendingMate=null}
    else{const w1=nextWord(),w2=nextWord();enW=w1;zhW=w2;pendingMate={enW:w2,zhW:w1}}
-   const fresh=[createTile(enW,'en'),createTile(zhW,'zh')];
+   const fresh=[createTile(enW,'en',a.dataset.col),createTile(zhW,'zh',b.dataset.col)];
    fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
    layout(true);
    requestAnimationFrame(()=>{fresh.forEach(t=>t.classList.remove('fresh'));fitAll()});
  }
  const words=[];for(let i=0;i<rows;i++)words.push(nextWord());
- shuffle(words).forEach(w=>grid.appendChild(createTile(w,'en')));
- shuffle(words).forEach(w=>grid.appendChild(createTile(w,'zh')));
+ const left=[],right=[];
+ words.forEach(w=>{if(Math.random()<.5){left.push(createTile(w,'en',1));right.push(createTile(w,'zh',2))}
+   else{left.push(createTile(w,'zh',1));right.push(createTile(w,'en',2))}});
+ shuffle(left).forEach(t=>grid.appendChild(t));
+ shuffle(right).forEach(t=>grid.appendChild(t));
  layout(false);
  return panel;
 }
