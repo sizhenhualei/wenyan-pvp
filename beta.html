@@ -43,16 +43,19 @@ function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Ma
 let audioEl=null;
 function speak(t,id){try{if(audioEl)audioEl.pause();audioEl=new Audio('audio/'+id+'.mp3');audioEl.play().catch(()=>tts(t))}catch(e){tts(t)}}
 function tts(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-function fitTile(b){
- const w=b.clientWidth,h=b.clientHeight;if(!w||!h)return;
- const ctx=fitTile.ctx||(fitTile.ctx=document.createElement('canvas').getContext('2d'));
+function tileFitSize(b){
+ const w=b.clientWidth,h=b.clientHeight;if(!w||!h)return 30;
+ const ctx=tileFitSize.ctx||(tileFitSize.ctx=document.createElement('canvas').getContext('2d'));
  ctx.font='700 100px '+(b.dataset.kind==='en'?'Georgia,serif':'"PingFang SC","Microsoft YaHei",sans-serif');
  const tw=ctx.measureText(b.textContent).width||100;
- let size=Math.min(46,h*0.52,(w-18)*100/tw);
- size=Math.max(12,Math.floor(size));
- b.style.fontSize=size+'px';
+ return Math.min(38,h*0.46,(w-18)*100/tw);
 }
-function fitAll(){document.querySelectorAll('.tile').forEach(fitTile)}
+function fitAll(){
+ const tiles=[...document.querySelectorAll('.tile')];if(!tiles.length)return;
+ const size=Math.max(14,Math.floor(Math.min(...tiles.map(tileFitSize))));
+ tiles.forEach(t=>t.style.fontSize=size+'px');
+}
+function fitTile(){fitAll()}
 addEventListener('resize',()=>requestAnimationFrame(fitAll));
 function makeBoard(title,cls,pool,cols){
  const panel=document.createElement('section');panel.className='panel '+cls;
