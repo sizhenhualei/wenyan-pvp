@@ -17,7 +17,7 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 .switch .track{width:44px;height:24px;border-radius:999px;background:#c3dcee;position:relative;transition:background .2s;flex:none}
 .switch .track:after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .switch.on{color:#17384f}.switch.on .track{background:#2f7fb8}.switch.on .track:after{left:23px}
-.panel{position:relative}.overlay[hidden]{display:none!important}.overlay{position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(160deg,#ffffff,#e8f3fb);border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:3;text-align:center;padding:20px}
+.panel{position:relative;position:relative}.overlay[hidden]{display:none!important}.overlay{position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(160deg,#ffffff,#e8f3fb);border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:3;text-align:center;padding:20px}
 .overlay .side{font-size:17px;font-weight:800;color:#4c7089;letter-spacing:4px}
 .overlay .pname{font-size:52px;font-weight:900;color:#17384f}
 .overlay button{border:0;border-radius:999px;padding:13px 30px;font-size:19px;font-weight:800;cursor:pointer}
@@ -31,7 +31,7 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 header{position:relative}
 @media(max-width:760px){.controls{gap:6px}.seg button{padding:8px 10px;font-size:14px;white-space:nowrap}.btn{padding:9px 12px;font-size:14px;white-space:nowrap}.switch{padding:5px 8px;font-size:13px;white-space:nowrap;gap:5px}.switch .track{width:36px}.switch.on .track:after{left:15px}}
 .boards{display:grid;grid-template-columns:1fr;gap:12px;flex:1;min-height:0;width:100%;height:100%}.boards.dual{grid-template-columns:1fr minmax(170px,15vw) 1fr}.midclock .cnts{display:flex;justify-content:space-between;width:100%;gap:8px}.midclock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 2px}.midclock .vs{font-size:15px;font-weight:900;color:#8aa6bb;letter-spacing:2px}.midclock .sec{font-size:clamp(34px,4.5vw,64px);font-weight:900;color:#e4572e;line-height:1;font-variant-numeric:tabular-nums}.midclock .unit{font-size:14px;font-weight:800;color:#8aa6bb}.midclock .cnt{font-size:clamp(20px,2.4vw,34px);font-weight:900;line-height:1.15;text-align:center}.midclock .cnt small{display:block;font-size:13px;color:#8aa6bb;font-weight:800}.midclock .cnt.a{color:#c0392b}.midclock .cnt.b{color:#2471a3}
-.panel{background:rgba(255,255,255,.82);border:2px solid #c3dcee;border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(38,90,125,.12);display:flex;flex-direction:column;min-height:0}
+.panel{position:relative;background:rgba(255,255,255,.82);border:2px solid #c3dcee;border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(38,90,125,.12);display:flex;flex-direction:column;min-height:0}
 .panel.left{border-top:6px solid #d9534f}.panel.right{border-top:6px solid #2f7fb8}
 .pickbar{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:0 auto 8px}
 .pickbar .who{background:#fff;border:2px solid #b9d4e6;border-radius:999px;padding:7px 16px;font-size:16px;font-weight:800;color:#17384f;cursor:pointer}
@@ -55,7 +55,8 @@ header{position:relative}
 .tile.rising{transition:transform .55s cubic-bezier(.22,.9,.3,1),opacity .4s}
 .tile.wide{grid-column:span 2}
 .tile.wrong{animation:shake .35s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-.done{text-align:center;font-size:22px;font-weight:800;color:#2e7d4f;padding:18px 0 6px}
+.done{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;font-size:24px;font-weight:800;color:#17384f;background:rgba(255,255,255,.93);border-radius:inherit;padding:20px}
+.done[hidden]{display:none}.done .who{font-size:clamp(34px,4vw,54px);font-weight:900}.done .sub2{font-size:19px;color:#4a6b82;font-weight:700}
 footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}.midclock{flex-direction:row;padding:2px 0}.midclock .sec{font-size:30px}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
@@ -141,7 +142,7 @@ function makeBoard(title,cls,pool,rows,sideIdx){
          const d=panel.querySelector('.done');d.hidden=false;
          sfx('win');const t=+panel.dataset.finished,per=t/goal;
          const title=per<=2?'⚡ 闪电侠':per<=3.5?'🔥 消消乐高手':per<=5?'👍 眼疾手快':'🌱 继续加油';
-         d.innerHTML=`🎉 ${title}！消满 ${goal} 对，用时 ${t} 秒<button onclick="again()">再来一局</button>`;
+         d.innerHTML='<div class="who">'+players[sideIdx||0]+'</div><div>🎉 '+title+'</div><div class="sub2">消满 '+goal+' 对，用时 '+t+' 秒</div><button onclick="again()">再来一局</button>';
          recordBeta(players[sideIdx||0],goal,t);document.getElementById('randBtn').hidden=false;checkWin();return}
        if(infinite)setTimeout(()=>refill(a,b),300);else setTimeout(()=>{a.remove();b.remove();layout(true);fitAll()},300);
      }else{
@@ -217,9 +218,8 @@ function checkWin(){
    const done=ps.filter(p=>p.dataset.finished);
    if(done.length){clearInterval(timer);
      const winner=done[0]===ps[0]?players[0]:players[1];
-     ps.forEach(p=>{const d=p.querySelector('.done');d.hidden=false;
-       if(p!==done[0])d.textContent=`已消 ${p.querySelector('.cleared').textContent} 对`;
-       d.textContent+=`　🏆 ${winner}获胜！`});
+     ps.forEach((p,i)=>{if(p===done[0])return;const d=p.querySelector('.done');d.hidden=false;
+       d.innerHTML='<div class="who">'+players[i]+'</div><div>惜败</div><div class="sub2">已消 '+p.querySelector('.cleared').textContent+' 对 · 🏆 '+winner+'获胜</div><button onclick="again()">再来一局</button>'});
    }
  }
 }
@@ -256,7 +256,7 @@ function endBattle(){
  ps.forEach((p,i)=>{const d=p.querySelector('.done');d.hidden=false;
    const per=counts[i]?t/counts[i]:99;
    const title=per<=2?'⚡ 闪电侠':per<=3.5?'🔥 消消乐高手':per<=5?'👍 眼疾手快':'🌱 继续加油';
-   d.innerHTML=(mode==='dual'?(counts[0]===counts[1]?'🤝 平局！':(i===winner?'🏆 获胜！':'惜败'))+'　':'🎉 ')+title+`！消了 ${counts[i]} 对，用时 ${t} 秒<button onclick="again()">再来一局</button>`});
+   d.innerHTML='<div class="who">'+players[i]+'</div><div>'+(mode==='dual'?(counts[0]===counts[1]?'🤝 平局！':(i===winner?'🏆 获胜！':'惜败')):'🎉 ')+title+'</div><div class="sub2">消了 '+counts[i]+' 对，用时 '+t+' 秒</div><button onclick="again()">再来一局</button>'});
  recordBeta(players[winner],counts[winner],+t);
 }
 document.getElementById('endBtn').onclick=endBattle;
