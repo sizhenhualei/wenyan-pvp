@@ -2,7 +2,7 @@
 <title>PVP竞技场 · 单词消消乐 Beta</title>
 <style>
 *{box-sizing:border-box}html,body{height:100%;overflow:hidden}body{margin:0;font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,#eef6fb,#dcecf6 55%,#cfe3f2);color:#17384f;min-height:100vh}
-.wrap{width:100%;margin:0;padding:8px 10px 6px;height:100dvh;display:flex;flex-direction:column}
+.wrap{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;margin:0;padding:8px 10px 6px;display:flex;flex-direction:column}
 header{text-align:center}.kicker{letter-spacing:.35em;font-size:12px;color:#5b84a0;font-weight:700}
 h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-align:super;background:#e4572e;color:#fff;border-radius:999px;padding:3px 10px;letter-spacing:.08em}
 .sub{color:#4c7089;margin:0 0 8px;font-size:14px}
@@ -11,7 +11,7 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 .seg button{border:0;background:transparent;padding:9px 22px;border-radius:999px;font-size:17px;font-weight:700;color:#4c7089;cursor:pointer}
 .seg button.on{background:#2f7fb8;color:#fff;box-shadow:0 3px 10px rgba(47,127,184,.35)}
 .btn{border:0;border-radius:999px;padding:11px 24px;font-size:17px;font-weight:800;background:#e4572e;color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(228,87,46,.35)}
-.boards{display:grid;grid-template-columns:1fr;gap:12px;flex:1;min-height:0;width:100%}.boards.dual{grid-template-columns:1fr 1fr}
+.boards{display:grid;grid-template-columns:1fr;gap:12px;flex:1;min-height:0;width:100%;height:100%}.boards.dual{grid-template-columns:1fr 1fr}
 .panel{background:rgba(255,255,255,.82);border:2px solid #c3dcee;border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(38,90,125,.12);display:flex;flex-direction:column;min-height:0}
 .panel.left{border-top:6px solid #d9534f}.panel.right{border-top:6px solid #2f7fb8}
 .phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:800;font-size:19px}
@@ -61,7 +61,7 @@ function makeBoard(title,cls,pool,cols,targetCells){
  const panel=document.createElement('section');panel.className='panel '+cls;
  const goal=mode==='dual'?20:Infinity;
  panel.innerHTML=`<div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>${mode==='dual'?'/20':''} 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
- const grid=panel.querySelector('.grid');grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+ const grid=panel.querySelector('.grid');grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;grid.style.gridTemplateRows=`repeat(${targetCells/cols},1fr)`;
  let sel=null,cleared=0,queue=shuffle(pool),qi=0;
  const visible=new Set();
  const tileSpan=(w,kind)=>(kind==='en'&&w.en.length>=9)||(kind==='zh'&&w.zh.length>=6)?2:1;
