@@ -48,6 +48,18 @@ let mode=new URLSearchParams(location.search).get('mode')==='dual'?'dual':'singl
 const boardsEl=document.getElementById('boards');
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let audioEl=null;
+let actx=null;
+function tone(f,t0,d,type,g){const o=actx.createOscillator(),gn=actx.createGain();
+ o.type=type||'sine';o.frequency.value=f;gn.gain.setValueAtTime(g||.15,actx.currentTime+t0);
+ gn.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t0+d);
+ o.connect(gn);gn.connect(actx.destination);o.start(actx.currentTime+t0);o.stop(actx.currentTime+t0+d)}
+function sfx(kind){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+ if(actx.state==='suspended')actx.resume();
+ if(kind==='click')tone(660,0,.07,'sine',.08);
+ else if(kind==='ok'){tone(880,0,.12,'sine',.16);tone(1318,.08,.18,'sine',.16)}
+ else if(kind==='bad')tone(196,0,.22,'square',.07);
+ else if(kind==='win')[523,659,784,1046].forEach((f,i)=>tone(f,i*.12,.25,'sine',.16));
+}catch(e){}}
 function speak(t,id){try{if(audioEl)audioEl.pause();audioEl=new Audio('audio/'+id+'.mp3');audioEl.play().catch(()=>tts(t))}catch(e){tts(t)}}
 function tts(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function tileFitSize(b){
@@ -86,20 +98,20 @@ function makeBoard(title,cls,pool,rows){
    b.dataset.col=col;b.style.gridColumn=col;
    b.onclick=()=>{
      if(!started||panel.dataset.finished||b.classList.contains('gone'))return;
-     if(b.dataset.kind==='en')speak(b.dataset.en,b.dataset.id);
+     sfx('click');
      if(!sel){sel=b;b.classList.add('sel');return}
      if(sel===b){sel.classList.remove('sel');sel=null;return}
      if(sel.dataset.col===b.dataset.col){sel.classList.remove('sel');sel=b;b.classList.add('sel');return}
      if(sel.dataset.id===b.dataset.id){
-       const a=sel;sel=null;cleared++;visible.delete(b.dataset.id);
+       sfx('ok');const a=sel;sel=null;cleared++;visible.delete(b.dataset.id);
        panel.querySelector('.cleared').textContent=cleared;
        a.classList.add('gone');b.classList.add('gone');
        if(cleared>=goal){panel.dataset.finished=((Date.now()-startAt)/1000).toFixed(1);
          const d=panel.querySelector('.done');d.hidden=false;
-         d.textContent=`🎉 消满 ${goal} 对！用时 ${panel.dataset.finished} 秒`;checkWin();return}
+         sfx('win');d.textContent=`🎉 消满 ${goal} 对！用时 ${panel.dataset.finished} 秒`;checkWin();return}
        if(infinite)setTimeout(()=>refill(a,b),300);else setTimeout(()=>{a.remove();b.remove();layout(true);fitAll()},300);
      }else{
-       const a=sel;b.classList.add('wrong');a.classList.add('wrong');
+       sfx('bad');const a=sel;b.classList.add('wrong');a.classList.add('wrong');
        setTimeout(()=>{b.classList.remove('wrong');a.classList.remove('wrong','sel');if(sel===a)sel=null},360);
      }
    };
