@@ -57,16 +57,21 @@ function fitAll(){
 }
 function fitTile(){fitAll()}
 addEventListener('resize',()=>requestAnimationFrame(fitAll));
-function makeBoard(title,cls,pool,cols){
+function makeBoard(title,cls,pool,cols,targetCells){
  const panel=document.createElement('section');panel.className='panel '+cls;
  const goal=mode==='dual'?20:Infinity;
  panel.innerHTML=`<div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>${mode==='dual'?'/20':''} 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
  const grid=panel.querySelector('.grid');grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;
  let sel=null,cleared=0,queue=shuffle(pool),qi=0;
  const visible=new Set();
- function nextWord(){while(qi<queue.length&&visible.has(queue[qi].id))qi++;
-   if(qi>=queue.length){queue=shuffle(pool);qi=0;while(visible.has(queue[qi].id))qi++}
-   return queue[qi++]}
+ const spanOf=w=>2+(w.en.length>=9?1:0)+(w.zh.length>=6?1:0);
+ function pickWord(span){
+   for(let k=0;k<queue.length;k++){const w=queue[(qi+k)%queue.length];
+     if(!visible.has(w.id)&&spanOf(w)===span){qi=(qi+k+1)%queue.length;return w}}
+   for(let k=0;k<queue.length;k++){const w=queue[(qi+k)%queue.length];
+     if(!visible.has(w.id)){qi=(qi+k+1)%queue.length;return w}}
+   return queue[0];
+ }
  function createTile(word,kind){
    const b=document.createElement('button');
    b.className='tile '+kind;b.textContent=kind==='en'?word.en:word.zh;
@@ -96,10 +101,15 @@ function makeBoard(title,cls,pool,cols){
    // FLIP: 记录剩余方块位置，移除消掉的、末尾补新词，其余滑动补位
    const rest=[...grid.children].filter(t=>t!==a&&t!==b);
    const before=new Map(rest.map(t=>[t,t.getBoundingClientRect()]));
+   const freed=(a.classList.contains('wide')?2:1)+(b.classList.contains('wide')?2:1);
    a.remove();b.remove();
-   const w=nextWord();visible.add(w.id);
-   const kinds=Math.random()<.5?['en','zh']:['zh','en'];
-   const fresh=kinds.map(k=>createTile(w,k));
+   const fresh=[];let need=freed;
+   while(need>0){
+     const span=need>=4&&Math.random()<.5?2:need;
+     const w=pickWord(span);visible.add(w.id);need-=spanOf(w);
+     const kinds=Math.random()<.5?['en','zh']:['zh','en'];
+     kinds.forEach(k=>fresh.push(createTile(w,k)));
+   }
    fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
    rest.forEach(t=>{
      const f=before.get(t),n=t.getBoundingClientRect();
@@ -110,9 +120,13 @@ function makeBoard(title,cls,pool,cols){
    });
    requestAnimationFrame(()=>{fresh.forEach(t=>{t.classList.remove('fresh');fitTile(t)})});
  }
- const tiles=[];
- for(let i=0;i<pairN;i++){const w=nextWord();visible.add(w.id);
-   tiles.push(createTile(w,'en'),createTile(w,'zh'))}
+ const tiles=[];let cells=0;
+ while(cells<targetCells){
+   const remain=targetCells-cells;
+   const span=remain<=4?remain:(Math.random()<.4?4:Math.random()<.5?3:2);
+   const w=pickWord(span);visible.add(w.id);cells+=spanOf(w);
+   tiles.push(createTile(w,'en'),createTile(w,'zh'));
+ }
  shuffle(tiles).forEach(t=>grid.appendChild(t));
  return panel;
 }
@@ -131,12 +145,13 @@ function checkWin(){
 function start(){
  clearInterval(timer);startAt=Date.now();
  const wide=innerWidth>=900;
- pairN=mode==='dual'?(wide?8:5):(wide?10:7);
  const cols=mode==='dual'?(wide?4:3):(wide?6:4);
+ const rows=mode==='dual'?(wide?5:4):4;
+ const targetCells=cols*rows;
  const pool=WORDS;
  boardsEl.className='boards'+(mode==='dual'?' dual':'');boardsEl.innerHTML='';
- if(mode==='dual'){boardsEl.append(makeBoard('甲','left',pool,cols),makeBoard('乙','right',pool,cols))}
- else boardsEl.append(makeBoard('单人挑战 · 无限模式','right',pool,cols));
+ if(mode==='dual'){boardsEl.append(makeBoard('甲','left',pool,cols,targetCells),makeBoard('乙','right',pool,cols,targetCells))}
+ else boardsEl.append(makeBoard('单人挑战 · 无限模式','right',pool,cols,targetCells));
  requestAnimationFrame(fitAll);
  timer=setInterval(()=>{const s=((Date.now()-startAt)/1000).toFixed(1);
    boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s})},100);
