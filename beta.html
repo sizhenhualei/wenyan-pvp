@@ -204,10 +204,11 @@ function again(){started=true;document.getElementById('randBtn').hidden=true;doc
 function recordBeta(name,pairs,time){
  if(name&&name!=='甲'&&name!=='乙')fetch('/api/beta/record',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,mode,pairs,time})}).catch(()=>{});
 }
+let lbCache=null,lbPromise=fetch('/api/beta/leaderboard').then(r=>r.json()).then(d=>{lbCache=d;return d}).catch(()=>null);
 document.getElementById('lbBtn').onclick=async()=>{
  const box=document.getElementById('lbBox'),list=document.getElementById('lbList');
- box.hidden=false;list.textContent='加载中…';
- try{const d=await (await fetch('/api/beta/leaderboard')).json();
+ box.hidden=false;if(!lbCache)list.textContent='加载中…';
+ try{const d=lbCache||await lbPromise;
   list.innerHTML=(d.list||[]).length?d.list.slice(0,30).map((x,i)=>`<div class="lbrow"><span>${i+1}. ${x.name} <small>${x.mode==='dual'?'双人':'单人'}</small></span><span>${x.pairs} 对 · ${x.time} 秒</span></div>`).join(''):'还没有成绩，打完一局就上榜啦';
  }catch(e){list.textContent='排行榜加载失败'}
  box.onclick=e=>{if(e.target===box)box.hidden=true};
