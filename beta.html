@@ -60,10 +60,10 @@ footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}.midclock{flex-direction:row;padding:2px 0}.midclock .sec{font-size:30px}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
 <header><a class="backbtn" href="/">← 返回</a><button class="lbbtn" id="lbBtn">🏆 排行榜</button><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
-<p class="sub">每人两列：英文中文混排，左右各选一个配对消除。无限模式倒计时 60 秒一直补新词，看谁消得多；关掉则消完这一板结束，双人先消完获胜。</p></header>
+<p class="sub">每人两列：英文中文混排，左右各选一个配对消除。限时模式倒计时 60 秒一直补新词，看谁消得多；关掉则消完这一板结束，双人先消完获胜。</p></header>
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
-<div class="switch on" id="infiniteSwitch"><span>无限模式</span><span class="track"></span></div>
+<div class="switch on" id="infiniteSwitch"><span>限时模式</span><span class="track"></span></div>
 <button class="btn randbtn" id="randBtn">🎲 一键随机抽人</button><button class="btn" id="startBtn">开始游戏 ▶</button><button class="btn endbtn" id="endBtn" hidden>结束对战</button></div>
 <div class="boards" id="boards"></div>
 <div class="picker" id="lbBox" hidden><div class="picker-card"><h3>🏆 单词消消乐排行榜</h3><div id="lbList">加载中…</div></div></div>
