@@ -978,8 +978,8 @@
     body.is-phone .subject-option{font-size:15px}
   }
 
-body.is-phone #screen-start{height:100%;overflow:hidden}
-body.is-phone .home-foot{margin-top:auto;padding-bottom:10px}
+body.is-phone #screen-start{height:100%;overflow-y:auto;padding-bottom:54px}
+body.is-phone .home-foot{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(255,253,246,.92);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
