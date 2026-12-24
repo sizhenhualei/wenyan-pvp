@@ -10,6 +10,7 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 .seg{display:flex;background:#fff;border:2px solid #b9d4e6;border-radius:999px;padding:4px}
 .seg button{border:0;background:transparent;padding:9px 22px;border-radius:999px;font-size:17px;font-weight:700;color:#4c7089;cursor:pointer}
 .seg button.on{background:#2f7fb8;color:#fff;box-shadow:0 3px 10px rgba(47,127,184,.35)}
+.btn.randbtn{background:#fff7e8;color:#8a5a00;border:2px solid #e8b34b;box-shadow:none}
 .btn{border:0;border-radius:999px;padding:11px 24px;font-size:17px;font-weight:800;background:#e4572e;color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(228,87,46,.35)}
 .switch{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #b9d4e6;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:700;color:#4c7089;cursor:pointer;user-select:none}
 .switch .track{width:44px;height:24px;border-radius:999px;background:#c3dcee;position:relative;transition:background .2s;flex:none}
@@ -59,7 +60,7 @@ footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
 <div class="switch on" id="infiniteSwitch"><span>无限模式</span><span class="track"></span></div>
-<button class="btn" id="startBtn">开始游戏 ▶</button></div>
+<button class="btn randbtn" id="randBtn">🎲 一键随机抽人</button><button class="btn" id="startBtn">开始游戏 ▶</button></div>
 <div class="boards" id="boards"></div>
 <div class="picker" id="picker" hidden><div class="picker-card"><h3 id="pickerTitle">点选选手</h3><div class="chips" id="pickerChips"></div></div></div>
 <footer>GitHub · Powered by 华蕾 · Beta 测试版</footer></div>
@@ -218,8 +219,31 @@ function start(){
 document.getElementById('modeSeg').onclick=e=>{if(e.target.tagName!=='BUTTON')return;
  mode=e.target.dataset.mode;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';;start()};
 document.getElementById('infiniteSwitch').onclick=e=>{infinite=!infinite;e.currentTarget.classList.toggle('on',infinite);started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';start()};
+document.getElementById('randBtn').onclick=()=>randomPick();
 document.getElementById('startBtn').onclick=e=>{started=true;e.currentTarget.textContent='重新开始 ↻';start()};
 document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+function myClass(){try{return localStorage.getItem('wenyan-pvp-device-cls')||''}catch(e){return ''}}
+function classRoster(){const c=myClass();const r=c?roster.filter(x=>String(x.cls||'')===String(c)):roster;return r.length?r:roster}
+function randomPick(){
+ const r=shuffle([...classRoster()]);if(!r.length)return;
+ players[0]=r[0].name;if(mode==='dual'&&r[1])players[1]=r[1].name;
+ started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';start();
+}
+function openPicker(side){
+ const box=document.getElementById('picker'),chips=document.getElementById('pickerChips');
+ document.getElementById('pickerTitle').textContent=(mode==='dual'?(side?'右方':'左方'):'选手')+'点选（先选姓，再选名）';
+ box.hidden=false;
+ const r=classRoster();const surnames=[...new Set(r.map(x=>x.name[0]))];
+ chips.innerHTML=surnames.map(sn=>`<button data-sn="${sn}">${sn}</button>`).join('')||'<span>名单加载中…</span>';
+ chips.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+   const names=r.filter(x=>x.name[0]===b.dataset.sn);
+   chips.innerHTML=names.map(x=>`<button data-name="${x.name}">${x.name}</button>`).join('');
+   chips.querySelectorAll('button').forEach(nb=>nb.onclick=()=>{
+     players[side]=nb.dataset.name;box.hidden=true;started=false;
+     document.getElementById('startBtn').textContent='开始游戏 ▶';start();});});
+ box.onclick=e=>{if(e.target===box)box.hidden=true};
+}
+fetch('/api/leaderboard?subject=en').then(r=>r.json()).then(d=>{(d.roster||[]).forEach(x=>{if(!roster.some(y=>y.name===x.name&&y.cls===x.cls))roster.push(x)})}).catch(()=>{});
 fetch('/api/questions').then(r=>r.json()).then(d=>{const en=(d.en||[]).filter(q=>q.word&&q.answer&&q.answer.length<18);
  if(en.length>20)WORDS=en.map(q=>({id:q.id,en:q.word,zh:q.answer.split('；')[0].split(',')[0].trim()}));}).catch(()=>{}).finally(start);
 </script></body></html>
