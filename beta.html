@@ -118,17 +118,24 @@ function makeBoard(title,cls,pool,rows){
    let enW,zhW;
    if(pendingMate){enW=pendingMate.enW;zhW=pendingMate.zhW;pendingMate=null}
    else{const w1=nextWord(),w2=nextWord();enW=w1;zhW=w2;pendingMate={enW:w2,zhW:w1}}
-   const fresh=[createTile(enW,'en',a.dataset.col),createTile(zhW,'zh',b.dataset.col)];
+   const swap=Math.random()<.5;
+   const fresh=swap?[createTile(zhW,'zh',a.dataset.col),createTile(enW,'en',b.dataset.col)]
+                  :[createTile(enW,'en',a.dataset.col),createTile(zhW,'zh',b.dataset.col)];
    fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
    layout(true);
    requestAnimationFrame(()=>{fresh.forEach(t=>t.classList.remove('fresh'));fitAll()});
  }
  const words=[];for(let i=0;i<rows;i++)words.push(nextWord());
  const left=[],right=[];
- words.forEach(w=>{if(Math.random()<.5){left.push(createTile(w,'en',1));right.push(createTile(w,'zh',2))}
-   else{left.push(createTile(w,'zh',1));right.push(createTile(w,'en',2))}});
- shuffle(left).forEach(t=>grid.appendChild(t));
- shuffle(right).forEach(t=>grid.appendChild(t));
+ const flips=shuffle(words.map((_,i)=>i<Math.ceil(words.length/2)));
+ words.forEach((w,i)=>{if(flips[i]){left.push(createTile(w,'zh',1));right.push(createTile(w,'en',2))}
+   else{left.push(createTile(w,'en',1));right.push(createTile(w,'zh',2))}});
+ const mix=arr=>{const e=shuffle(arr.filter(t=>t.dataset.kind==='en')),z=shuffle(arr.filter(t=>t.dataset.kind==='zh'));
+   const out=[];let first=Math.random()<.5?'en':'zh';
+   while(e.length||z.length){const take=first==='en'?(e.length?e.shift():z.shift()):(z.length?z.shift():e.shift());
+     out.push(take);first=first==='en'?'zh':'en'}return out};
+ mix(left).forEach(t=>grid.appendChild(t));
+ mix(right).forEach(t=>grid.appendChild(t));
  layout(false);
  return panel;
 }
