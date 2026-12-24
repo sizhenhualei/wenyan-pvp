@@ -154,8 +154,8 @@ function checkWin(){
 function start(){
  clearInterval(timer);startAt=Date.now();
  const wide=innerWidth>=900;
- const cols=mode==='dual'?(wide?4:3):(wide?6:4);
- const rows=mode==='dual'?(wide?5:4):4;
+ const cols=mode==='dual'?(wide?5:4):(wide?7:5);
+ const rows=mode==='dual'?(wide?6:5):5;
  const targetCells=cols*rows;
  const pool=WORDS;
  boardsEl.className='boards'+(mode==='dual'?' dual':'');boardsEl.innerHTML='';
