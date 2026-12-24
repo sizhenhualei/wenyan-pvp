@@ -29,7 +29,7 @@ footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
 <header><div class="kicker">PVP竞技场</div><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
-<p class="sub">无限模式：配对成功两个一起消失，马上自动补上新词。点错了没关系，再试一次。双人先消满 20 对获胜。</p></header>
+<p class="sub">每人两列：左边英文、右边中文，左右各选一个配对消除，马上补上新词。双人先消满 20 对获胜。</p></header>
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
 <button class="btn" id="restart">换一批 ↻</button></div>
@@ -48,8 +48,8 @@ function tileFitSize(b){
  const ctx=tileFitSize.ctx||(tileFitSize.ctx=document.createElement('canvas').getContext('2d'));
  ctx.font='700 100px '+(b.dataset.kind==='en'?'Georgia,serif':'"PingFang SC","Microsoft YaHei",sans-serif');
  let tw=ctx.measureText(b.textContent).width||100;
- const est=[...b.textContent].reduce((a,c)=>a+(c.charCodeAt(0)>255?100:/[A-Z]/.test(c)?72:/[iljtf ]/.test(c)?32:56),0);
- tw=Math.max(tw,est);if(b.dataset.kind==='zh')tw=Math.ceil(tw/2);
+ const est=[...b.textContent].reduce((a,c)=>a+(c.charCodeAt(0)>255?100:/[A-Z]/.test(c)?80:/[iljtf ]/.test(c)?38:/[mw]/.test(c)?92:64),0);
+ tw=Math.max(tw,est);if(b.dataset.kind==='zh')tw=Math.ceil(tw/2);else tw=Math.ceil(tw*1.06);
  return Math.min(38,h*0.46,(w-18)*100/tw);
 }
 function fitAll(){
@@ -59,45 +59,31 @@ function fitAll(){
 }
 function fitTile(){fitAll()}
 addEventListener('resize',()=>requestAnimationFrame(fitAll));
-function makeBoard(title,cls,pool,cols,targetCells){
+function makeBoard(title,cls,pool,rows){
  const panel=document.createElement('section');panel.className='panel '+cls;
  const goal=mode==='dual'?20:Infinity;
  panel.innerHTML=`<div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>${mode==='dual'?'/20':''} 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
- const grid=panel.querySelector('.grid');grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;grid.style.gridTemplateRows=`repeat(${targetCells/cols},1fr)`;
+ const grid=panel.querySelector('.grid');
+ grid.style.gridTemplateColumns='1fr 1fr';grid.style.gridTemplateRows=`repeat(${rows},1fr)`;
  let sel=null,cleared=0,queue=shuffle(pool),qi=0;
- const visible=new Set();
- const tileSpan=(w,kind)=>(kind==='en'&&w.en.length>=9)||(kind==='zh'&&w.zh.length>=7)?2:1;
- const pending=[]; // 已上板方块的另一半，等补位时优先进来
- function nextTile(maxSpan){
-   // 先补已出现词的另一半
-   for(let i=0;i<pending.length;i++){
-     if(tileSpan(pending[i].w,pending[i].kind)<=maxSpan)return pending.splice(i,1)[0];
-   }
-   // 否则来一个新词的一半，另一半排队
-   for(let k=0;k<queue.length;k++){
-     const w=queue[(qi+k)%queue.length];
-     if(visible.has(w.id))continue;
-     const kinds=Math.random()<.5?['en','zh']:['zh','en'];
-     if(tileSpan(w,kinds[0])>maxSpan&&tileSpan(w,kinds[1])>maxSpan)continue;
-     qi=(qi+k+1)%queue.length;visible.add(w.id);
-     const first=tileSpan(w,kinds[0])<=maxSpan?kinds[0]:kinds[1];
-     const other=first==='en'?'zh':'en';
-     pending.push({w,kind:other});
-     return {w,kind:first};
-   }
-   const w=queue[0];return {w,kind:'en'};
+ const visible=new Set();let pendingMate=null;
+ function nextWord(){
+   for(let k=0;k<queue.length;k++){const w=queue[(qi+k)%queue.length];
+     if(!visible.has(w.id)){qi=(qi+k+1)%queue.length;visible.add(w.id);return w}}
+   queue=shuffle(pool);qi=0;return nextWord();
  }
  function createTile(word,kind){
    const b=document.createElement('button');
    b.className='tile '+kind;b.textContent=kind==='en'?word.en:word.zh;
-   if((kind==='en'&&word.en.length>=9)||(kind==='zh'&&word.zh.length>=7))b.classList.add('wide');
    b.dataset.id=word.id;b.dataset.kind=kind;b.dataset.en=word.en;
+   b.style.gridColumn=kind==='en'?'1':'2';
    b.onclick=()=>{
      if(panel.dataset.finished||b.classList.contains('gone'))return;
      if(b.dataset.kind==='en')speak(b.dataset.en,b.dataset.id);
      if(!sel){sel=b;b.classList.add('sel');return}
      if(sel===b){sel.classList.remove('sel');sel=null;return}
-     if(sel.dataset.id===b.dataset.id&&sel.dataset.kind!==b.dataset.kind){
+     if(sel.dataset.kind===b.dataset.kind){sel.classList.remove('sel');sel=b;b.classList.add('sel');return}
+     if(sel.dataset.id===b.dataset.id){
        const a=sel;sel=null;cleared++;visible.delete(b.dataset.id);
        panel.querySelector('.cleared').textContent=cleared;
        a.classList.add('gone');b.classList.add('gone');
@@ -112,33 +98,35 @@ function makeBoard(title,cls,pool,cols,targetCells){
    };
    return b;
  }
- function refill(a,b){
-   // FLIP: 记录剩余方块位置，移除消掉的、末尾补新词，其余滑动补位
-   const rest=[...grid.children].filter(t=>t!==a&&t!==b);
-   const before=new Map(rest.map(t=>[t,t.getBoundingClientRect()]));
-   const freed=(a.classList.contains('wide')?2:1)+(b.classList.contains('wide')?2:1);
-   a.remove();b.remove();
-   const fresh=[];let need=freed;
-   while(need>0){
-     const t=nextTile(need);need-=tileSpan(t.w,t.kind);
-     fresh.push(createTile(t.w,t.kind));
-   }
-   fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
-   rest.forEach(t=>{
-     const f=before.get(t),n=t.getBoundingClientRect();
-     const dx=f.left-n.left,dy=f.top-n.top;
-     if(dx||dy){t.style.transition='none';t.style.transform=`translate(${dx}px,${dy}px)`;
+ function layout(animate){
+   const ens=[...grid.querySelectorAll('.tile.en')],zhs=[...grid.querySelectorAll('.tile.zh')];
+   const before=new Map();
+   if(animate)[...ens,...zhs].forEach(t=>before.set(t,t.getBoundingClientRect()));
+   ens.forEach((t,i)=>t.style.gridRow=i+1);
+   zhs.forEach((t,i)=>t.style.gridRow=i+1);
+   if(animate)[...ens,...zhs].forEach(t=>{
+     const f=before.get(t);if(!f)return;const n=t.getBoundingClientRect();
+     const dy=f.top-n.top;
+     if(dy){t.style.transition='none';t.style.transform=`translateY(${dy}px)`;
        requestAnimationFrame(()=>{t.style.transition='transform .45s cubic-bezier(.22,.9,.3,1)';t.style.transform='';
          setTimeout(()=>{t.style.transition=''},480)})}
    });
-   requestAnimationFrame(()=>{fresh.forEach(t=>{t.classList.remove('fresh');fitTile(t)})});
  }
- const tiles=[];let cells=0;
- while(cells<targetCells){
-   const t=nextTile(targetCells-cells);cells+=tileSpan(t.w,t.kind);
-   tiles.push(createTile(t.w,t.kind));
+ function refill(a,b){
+   a.remove();b.remove();
+   // 补一个新词的英文 + 另一个新词的中文，另一半下次补，避免新词成对出现在底部
+   let enW,zhW;
+   if(pendingMate){enW=pendingMate.enW;zhW=pendingMate.zhW;pendingMate=null}
+   else{const w1=nextWord(),w2=nextWord();enW=w1;zhW=w2;pendingMate={enW:w2,zhW:w1}}
+   const fresh=[createTile(enW,'en'),createTile(zhW,'zh')];
+   fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
+   layout(true);
+   requestAnimationFrame(()=>{fresh.forEach(t=>t.classList.remove('fresh'));fitAll()});
  }
- shuffle(tiles).forEach(t=>grid.appendChild(t));
+ const words=[];for(let i=0;i<rows;i++)words.push(nextWord());
+ shuffle(words).forEach(w=>grid.appendChild(createTile(w,'en')));
+ shuffle(words).forEach(w=>grid.appendChild(createTile(w,'zh')));
+ layout(false);
  return panel;
 }
 function checkWin(){
@@ -156,13 +144,11 @@ function checkWin(){
 function start(){
  clearInterval(timer);startAt=Date.now();
  const wide=innerWidth>=900;
- const cols=mode==='dual'?(wide?5:4):(wide?7:5);
- const rows=mode==='dual'?(wide?6:5):5;
- const targetCells=cols*rows;
+ const rows=mode==='dual'?(wide?8:5):8;
  const pool=WORDS;
  boardsEl.className='boards'+(mode==='dual'?' dual':'');boardsEl.innerHTML='';
- if(mode==='dual'){boardsEl.append(makeBoard('甲','left',pool,cols,targetCells),makeBoard('乙','right',pool,cols,targetCells))}
- else boardsEl.append(makeBoard('单人挑战 · 无限模式','right',pool,cols,targetCells));
+ if(mode==='dual'){boardsEl.append(makeBoard('甲','left',pool,rows),makeBoard('乙','right',pool,rows))}
+ else boardsEl.append(makeBoard('单人挑战 · 无限模式','right',pool,rows));
  requestAnimationFrame(fitAll);
  timer=setInterval(()=>{const s=((Date.now()-startAt)/1000).toFixed(1);
    boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s})},100);
