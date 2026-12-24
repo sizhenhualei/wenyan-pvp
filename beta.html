@@ -64,13 +64,26 @@ function makeBoard(title,cls,pool,cols,targetCells){
  const grid=panel.querySelector('.grid');grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;
  let sel=null,cleared=0,queue=shuffle(pool),qi=0;
  const visible=new Set();
- const spanOf=w=>2+(w.en.length>=9?1:0)+(w.zh.length>=6?1:0);
- function pickWord(span){
-   for(let k=0;k<queue.length;k++){const w=queue[(qi+k)%queue.length];
-     if(!visible.has(w.id)&&spanOf(w)===span){qi=(qi+k+1)%queue.length;return w}}
-   for(let k=0;k<queue.length;k++){const w=queue[(qi+k)%queue.length];
-     if(!visible.has(w.id)){qi=(qi+k+1)%queue.length;return w}}
-   return queue[0];
+ const tileSpan=(w,kind)=>(kind==='en'&&w.en.length>=9)||(kind==='zh'&&w.zh.length>=6)?2:1;
+ const pending=[]; // 已上板方块的另一半，等补位时优先进来
+ function nextTile(maxSpan){
+   // 先补已出现词的另一半
+   for(let i=0;i<pending.length;i++){
+     if(tileSpan(pending[i].w,pending[i].kind)<=maxSpan)return pending.splice(i,1)[0];
+   }
+   // 否则来一个新词的一半，另一半排队
+   for(let k=0;k<queue.length;k++){
+     const w=queue[(qi+k)%queue.length];
+     if(visible.has(w.id))continue;
+     const kinds=Math.random()<.5?['en','zh']:['zh','en'];
+     if(tileSpan(w,kinds[0])>maxSpan&&tileSpan(w,kinds[1])>maxSpan)continue;
+     qi=(qi+k+1)%queue.length;visible.add(w.id);
+     const first=tileSpan(w,kinds[0])<=maxSpan?kinds[0]:kinds[1];
+     const other=first==='en'?'zh':'en';
+     pending.push({w,kind:other});
+     return {w,kind:first};
+   }
+   const w=queue[0];return {w,kind:'en'};
  }
  function createTile(word,kind){
    const b=document.createElement('button');
@@ -105,10 +118,8 @@ function makeBoard(title,cls,pool,cols,targetCells){
    a.remove();b.remove();
    const fresh=[];let need=freed;
    while(need>0){
-     const span=need>=4&&Math.random()<.5?2:need;
-     const w=pickWord(span);visible.add(w.id);need-=spanOf(w);
-     const kinds=Math.random()<.5?['en','zh']:['zh','en'];
-     kinds.forEach(k=>fresh.push(createTile(w,k)));
+     const t=nextTile(need);need-=tileSpan(t.w,t.kind);
+     fresh.push(createTile(t.w,t.kind));
    }
    fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
    rest.forEach(t=>{
@@ -122,10 +133,8 @@ function makeBoard(title,cls,pool,cols,targetCells){
  }
  const tiles=[];let cells=0;
  while(cells<targetCells){
-   const remain=targetCells-cells;
-   const span=remain<=4?remain:(Math.random()<.4?4:Math.random()<.5?3:2);
-   const w=pickWord(span);visible.add(w.id);cells+=spanOf(w);
-   tiles.push(createTile(w,'en'),createTile(w,'zh'));
+   const t=nextTile(targetCells-cells);cells+=tileSpan(t.w,t.kind);
+   tiles.push(createTile(t.w,t.kind));
  }
  shuffle(tiles).forEach(t=>grid.appendChild(t));
  return panel;
