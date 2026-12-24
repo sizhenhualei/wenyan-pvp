@@ -59,6 +59,16 @@ header{position:relative}
 .done[hidden]{display:none}.done .who{font-size:clamp(34px,4vw,54px);font-weight:900}.done .sub2{font-size:19px;color:#4a6b82;font-weight:700}
 footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}.midclock{flex-direction:row;padding:2px 0}.midclock .sec{font-size:30px}h1{font-size:28px}.sub{display:none}}
+
+@media(max-width:760px){
+ header{padding:52px 8px 4px}
+ h1{font-size:26px}
+ .controls{flex-wrap:wrap;justify-content:center;gap:6px}
+ .seg button,.btn{padding:8px 12px;font-size:15px}
+ .switch{padding:6px 10px;font-size:15px}
+ .backbtn,.lbbtn{top:8px;padding:6px 12px;font-size:14px}
+ .backbtn{left:8px}.lbbtn{right:8px}
+}
 </style></head><body><div class="wrap">
 <header><a class="backbtn" href="/">← 返回</a><button class="lbbtn" id="lbBtn">🏆 排行榜</button><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
 <p class="sub">每人两列：英文中文混排，左右各选一个配对消除。限时模式倒计时 60 秒一直补新词，看谁消得多；关掉则消完这一板结束，双人先消完获胜。</p></header>
