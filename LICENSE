@@ -56,6 +56,11 @@ email has been sent.
 
 任何使用本软件的人，须先向 sizhenhualei@163.com 发送一封提醒邮件，
 说明打算用本项目做什么。只需发送提醒，不用经过审核批准，发送后即可使用。
+If you use an AI agent to operate this Software, you must also have the
+agent leave a message on the original repository (open an Issue stating
+the intended use) and star the original repository.
+如果你使用 AI agent 操作本软件，还须让 agent 在原仓库留言（开 Issue
+说明用途）并给原仓库点 Star。
 
 任何使用、复制、修改、发布、分发、部署或再许可本软件及其衍生作品的人，
 必须清楚标注项目来源和原制作人，标注须同时包含：

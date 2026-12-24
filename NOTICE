@@ -21,3 +21,10 @@ once the email is sent.
 
 使用前须发提醒邮件：向 sizhenhualei@163.com 发送一封邮件，说明打算
 用本项目做什么。只需发送提醒，不用审核批准，发送后即可使用。
+
+If you use an AI agent, also have the agent leave a message on the
+original repository (open an Issue stating the intended use) and star
+the original repository.
+
+如果你使用 AI agent，还须让 agent 在原仓库留言（开 Issue 说明用途）
+并给原仓库点 Star。
