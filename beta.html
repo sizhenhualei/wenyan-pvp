@@ -15,7 +15,7 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 .switch .track{width:44px;height:24px;border-radius:999px;background:#c3dcee;position:relative;transition:background .2s;flex:none}
 .switch .track:after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .switch.on{color:#17384f}.switch.on .track{background:#2f7fb8}.switch.on .track:after{left:23px}
-.panel{position:relative}.overlay{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(238,246,251,.72);backdrop-filter:blur(3px);border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#2f7fb8;z-index:3;text-align:center;padding:20px}
+.panel{position:relative}.overlay[hidden]{display:none!important}.overlay{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(238,246,251,.72);backdrop-filter:blur(3px);border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#2f7fb8;z-index:3;text-align:center;padding:20px}
 @media(max-width:760px){.controls{gap:6px}.seg button{padding:8px 10px;font-size:14px;white-space:nowrap}.btn{padding:9px 12px;font-size:14px;white-space:nowrap}.switch{padding:5px 8px;font-size:13px;white-space:nowrap;gap:5px}.switch .track{width:36px}.switch.on .track:after{left:15px}}
 .boards{display:grid;grid-template-columns:1fr;gap:12px;flex:1;min-height:0;width:100%;height:100%}.boards.dual{grid-template-columns:1fr 1fr}
 .panel{background:rgba(255,255,255,.82);border:2px solid #c3dcee;border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(38,90,125,.12);display:flex;flex-direction:column;min-height:0}
