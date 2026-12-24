@@ -132,25 +132,25 @@ function makeBoard(title,cls,pool,rows){
          setTimeout(()=>{t.style.transition=''},480)})}
    });
  }
- const halfPool=[]; // 3组待入场词的半边，随机抽，不成对出现
+ let batch=[]; // 每批抽3组词，6个半边分好左右列，随机顺序入场
  function drawHalf(col,avoidId){
-   while(halfPool.length<6){const w=nextWord();halfPool.push({w,kind:'en'},{w,kind:'zh'})}
-   const onBoard=[...grid.querySelectorAll('.tile')];
-   const ok=halfPool.map((h,i)=>i).filter(i=>{
-     const h=halfPool[i];if(h.w.id===avoidId)return false;
-     const mate=onBoard.find(t=>t.dataset.id===h.w.id);
-     return !mate||mate.dataset.col!==String(col); // 另一半不能在同一列，否则配不上
-   });
-   const pick=ok.length?ok[Math.floor(Math.random()*ok.length)]:Math.floor(Math.random()*halfPool.length);
-   return halfPool.splice(pick,1)[0];
+   let ok=batch.map((h,i)=>i).filter(i=>batch[i].col===Number(col)&&batch[i].w.id!==avoidId);
+   if(!ok.length){ // 剩下的正好是同一词的另一半时，先抽下一批3组，不让它成对/卡住
+     for(let i=0;i<3;i++){const w=nextWord(),flip=Math.random()<.5;
+       batch.push({w,kind:'en',col:flip?2:1},{w,kind:'zh',col:flip?1:2});}
+     ok=batch.map((h,i)=>i).filter(i=>batch[i].col===Number(col)&&batch[i].w.id!==avoidId);
+   }
+   const pick=ok[Math.floor(Math.random()*ok.length)];
+   return batch.splice(pick,1)[0];
  }
  function refill(a,b){
    a.remove();b.remove();
-   const h1=drawHalf(a.dataset.col);const h2=drawHalf(b.dataset.col,h1.w.id); // 两半不成对
+   const h1=drawHalf(a.dataset.col);const h2=drawHalf(b.dataset.col,h1.w.id);
    const fresh=[createTile(h1.w,h1.kind,a.dataset.col),createTile(h2.w,h2.kind,b.dataset.col)];
    fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
    layout(true);
-   fresh.forEach(t=>void t.offsetHeight);requestAnimationFrame(()=>{fresh.forEach(t=>{t.classList.add('rising');t.classList.remove('fresh');setTimeout(()=>t.classList.remove('rising'),600)});fitAll()});
+   fresh.forEach(t=>void t.offsetHeight);
+   requestAnimationFrame(()=>{fresh.forEach(t=>{t.classList.add('rising');t.classList.remove('fresh');setTimeout(()=>t.classList.remove('rising'),600)});fitAll()});
  }
  const words=[];for(let i=0;i<rows;i++)words.push(nextWord());
  const left=[],right=[];
