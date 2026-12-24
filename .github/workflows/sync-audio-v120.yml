@@ -1,0 +1,86 @@
+name: Sync audio v1.2.0 (temporary)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/sync-audio-v120.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download missing audio files
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+
+          with open("questions-en.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          ids = []
+          def collect(x):
+              if isinstance(x, dict):
+                  for k, v in x.items():
+                      if k == "id" and isinstance(v, (str, int)):
+                          ids.append(str(v).strip())
+                      else:
+                          collect(v)
+              elif isinstance(x, list):
+                  for v in x:
+                      collect(v)
+          collect(data)
+          names = sorted({i if i.startswith("en-") else "en-" + i for i in ids})
+          print(f"question ids: {len(names)}")
+          assert len(names) == 1116, f"expected 1116 ids, got {len(names)}"
+          os.makedirs("audio", exist_ok=True)
+          missing = [n for n in names if not os.path.isfile(f"audio/{n}.mp3")]
+          print(f"existing mp3: {len([f for f in os.listdir('audio') if f.endswith('.mp3')])}")
+          print(f"missing mp3: {len(missing)}")
+
+          def download(name):
+              url = f"https://pvp.1314514.xyz/audio/{name}.mp3"
+              last = None
+              for attempt in range(4):
+                  try:
+                      req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                      with urllib.request.urlopen(req, timeout=30) as r:
+                          blob = r.read()
+                      if len(blob) < 500 or not (blob[:3] == b"ID3" or (blob[0] == 0xFF and blob[1] & 0xE0 == 0xE0)):
+                          raise ValueError(f"not an mp3 ({len(blob)} bytes)")
+                      with open(f"audio/{name}.mp3", "wb") as out:
+                          out.write(blob)
+                      return name
+                  except Exception as e:
+                      last = e
+                      time.sleep(2 * (attempt + 1))
+              raise RuntimeError(f"{name}: {last}")
+
+          done = 0
+          with ThreadPoolExecutor(max_workers=16) as pool:
+              futures = [pool.submit(download, n) for n in missing]
+              for fut in as_completed(futures):
+                  fut.result()
+                  done += 1
+                  if done % 50 == 0 or done == len(missing):
+                      print(f"downloaded {done}/{len(missing)}")
+          total = len([f for f in os.listdir("audio") if f.endswith(".mp3")])
+          print(f"total mp3 in audio/: {total}")
+          assert all(os.path.isfile(f"audio/{n}.mp3") for n in names)
+          PY
+      - name: Commit audio to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio
+          if git diff --cached --quiet; then
+            echo "No new audio files to commit."
+            exit 0
+          fi
+          git commit -m "v1.2.0: sync missing English audio (362 files)"
+          git push
