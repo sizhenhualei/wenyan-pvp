@@ -30,7 +30,7 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 .backbtn{position:absolute;top:10px;left:12px;z-index:6;text-decoration:none;background:#fff;border:2px solid #b9d4e6;border-radius:999px;padding:8px 18px;font-size:16px;font-weight:800;color:#17384f;box-shadow:0 4px 12px rgba(37,99,168,.18)}
 header{position:relative}
 @media(max-width:760px){.controls{gap:6px}.seg button{padding:8px 10px;font-size:14px;white-space:nowrap}.btn{padding:9px 12px;font-size:14px;white-space:nowrap}.switch{padding:5px 8px;font-size:13px;white-space:nowrap;gap:5px}.switch .track{width:36px}.switch.on .track:after{left:15px}}
-.boards{display:grid;grid-template-columns:1fr;gap:12px;flex:1;min-height:0;width:100%;height:100%}.boards.dual{grid-template-columns:1fr 1fr}
+.boards{display:grid;grid-template-columns:1fr;gap:12px;flex:1;min-height:0;width:100%;height:100%}.boards.dual{grid-template-columns:1fr auto 1fr}.midclock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 2px}.midclock .vs{font-size:15px;font-weight:900;color:#8aa6bb;letter-spacing:2px}.midclock .sec{font-size:clamp(34px,4.5vw,64px);font-weight:900;color:#e4572e;line-height:1;font-variant-numeric:tabular-nums}.midclock .unit{font-size:14px;font-weight:800;color:#8aa6bb}
 .panel{background:rgba(255,255,255,.82);border:2px solid #c3dcee;border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(38,90,125,.12);display:flex;flex-direction:column;min-height:0}
 .panel.left{border-top:6px solid #d9534f}.panel.right{border-top:6px solid #2f7fb8}
 .pickbar{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:0 auto 8px}
@@ -57,7 +57,7 @@ header{position:relative}
 .tile.wrong{animation:shake .35s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .done{text-align:center;font-size:22px;font-weight:800;color:#2e7d4f;padding:18px 0 6px}
 footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
-@media(max-width:760px){.boards.dual{grid-template-columns:1fr}h1{font-size:28px}.sub{display:none}}
+@media(max-width:760px){.boards.dual{grid-template-columns:1fr}.midclock{flex-direction:row;padding:2px 0}.midclock .sec{font-size:30px}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
 <header><a class="backbtn" href="/">← 返回</a><button class="lbbtn" id="lbBtn">🏆 排行榜</button><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
 <p class="sub">每人两列：英文中文混排，左右各选一个配对消除。无限模式倒计时 60 秒一直补新词，看谁消得多；关掉则消完这一板结束，双人先消完获胜。</p></header>
@@ -212,7 +212,7 @@ document.getElementById('lbBtn').onclick=async()=>{
  box.onclick=e=>{if(e.target===box)box.hidden=true};
 };
 function checkWin(){
- const ps=[...boardsEl.children];
+ const ps=[...boardsEl.querySelectorAll('.panel')];
  if(mode==='dual'){
    const done=ps.filter(p=>p.dataset.finished);
    if(done.length){clearInterval(timer);
@@ -229,13 +229,16 @@ function start(){
  const rows=mode==='dual'?(wide?8:5):8;
  const pool=WORDS;
  boardsEl.className='boards'+(mode==='dual'?' dual':'');boardsEl.innerHTML='';
- if(mode==='dual'){boardsEl.append(makeBoard(players[0],'left',pool,rows,0),makeBoard(players[1],'right',pool,rows,1))}
+ if(mode==='dual'){const mid=document.createElement('div');mid.className='midclock';
+   mid.innerHTML='<div class="vs">VS</div><div class="sec" id="midSec">'+(infinite?'60':'0.0')+'</div><div class="unit">'+(infinite?'剩余秒':'秒')+'</div>';
+   boardsEl.append(makeBoard(players[0],'left',pool,rows,0),mid,makeBoard(players[1],'right',pool,rows,1))}
  else boardsEl.append(makeBoard(players[0]==='甲'?'单人挑战':players[0],'right',pool,rows,0));
  requestAnimationFrame(fitAll);
  if(!started)return;
  timer=setInterval(()=>{const el=(Date.now()-startAt)/1000;
    const s=infinite?Math.max(0,60-el).toFixed(1):el.toFixed(1);
    boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s});
+   const ms=document.getElementById('midSec');if(ms)ms.textContent=infinite?Math.ceil(60-el):s;
    if(infinite&&el>=60)endBattle();},100);
 }
 document.getElementById('modeSeg').onclick=e=>{if(e.target.tagName!=='BUTTON')return;
@@ -245,7 +248,7 @@ document.getElementById('randBtn').onclick=()=>randomPick();
 document.getElementById('startBtn').onclick=e=>{started=true;e.currentTarget.textContent='重新开始 ↻';document.getElementById('endBtn').hidden=!infinite;start()};
 function endBattle(){
  clearInterval(timer);document.getElementById('endBtn').hidden=true;
- const ps=[...boardsEl.children],t=((Date.now()-startAt)/1000).toFixed(1);
+ const ps=[...boardsEl.querySelectorAll('.panel')],t=((Date.now()-startAt)/1000).toFixed(1);
  const counts=ps.map(p=>+p.querySelector('.cleared').textContent);
  let winner=0;if(mode==='dual'&&counts[1]>counts[0])winner=1;
  ps.forEach((p,i)=>{const d=p.querySelector('.done');d.hidden=false;
