@@ -133,15 +133,20 @@ function makeBoard(title,cls,pool,rows){
    });
  }
  const halfPool=[]; // 3组待入场词的半边，随机抽，不成对出现
- function drawHalf(){
+ function drawHalf(col,avoidId){
    while(halfPool.length<6){const w=nextWord();halfPool.push({w,kind:'en'},{w,kind:'zh'})}
-   const i=Math.floor(Math.random()*halfPool.length);
-   return halfPool.splice(i,1)[0];
+   const onBoard=[...grid.querySelectorAll('.tile')];
+   const ok=halfPool.map((h,i)=>i).filter(i=>{
+     const h=halfPool[i];if(h.w.id===avoidId)return false;
+     const mate=onBoard.find(t=>t.dataset.id===h.w.id);
+     return !mate||mate.dataset.col!==String(col); // 另一半不能在同一列，否则配不上
+   });
+   const pick=ok.length?ok[Math.floor(Math.random()*ok.length)]:Math.floor(Math.random()*halfPool.length);
+   return halfPool.splice(pick,1)[0];
  }
  function refill(a,b){
    a.remove();b.remove();
-   const h1=drawHalf();let h2=drawHalf();
-   while(h2.w.id===h1.w.id){halfPool.push(h2);h2=drawHalf()} // 两半不成对
+   const h1=drawHalf(a.dataset.col);const h2=drawHalf(b.dataset.col,h1.w.id); // 两半不成对
    const fresh=[createTile(h1.w,h1.kind,a.dataset.col),createTile(h2.w,h2.kind,b.dataset.col)];
    fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
    layout(true);
