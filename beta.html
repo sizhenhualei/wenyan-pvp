@@ -27,7 +27,7 @@ h1{margin:2px 0;font-size:clamp(26px,4vw,38px)}h1 .beta{font-size:14px;vertical-
 .tile.en{font-family:Georgia,serif;background:#f2f9fd}.tile.zh{background:#fffaf0;border-color:#ecd9ae;white-space:normal;word-break:break-all;line-height:1.3}
 .tile:hover{transform:translateY(-2px)}.tile.sel{background:#2f7fb8;color:#fff;border-color:#2f7fb8;transform:scale(1.04)}
 .tile.gone{opacity:0;transform:scale(.6);pointer-events:none}
-.tile.fresh{opacity:0;transform:translateY(26px) scale(.92)}
+.tile.fresh{opacity:0;transform:translateY(70px) scale(.96)}
 .tile.wide{grid-column:span 2}
 .tile.wrong{animation:shake .35s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .done{text-align:center;font-size:22px;font-weight:800;color:#2e7d4f;padding:18px 0 6px}
@@ -131,18 +131,20 @@ function makeBoard(title,cls,pool,rows){
          setTimeout(()=>{t.style.transition=''},480)})}
    });
  }
+ const halfPool=[]; // 3组待入场词的半边，随机抽，不成对出现
+ function drawHalf(){
+   while(halfPool.length<6){const w=nextWord();halfPool.push({w,kind:'en'},{w,kind:'zh'})}
+   const i=Math.floor(Math.random()*halfPool.length);
+   return halfPool.splice(i,1)[0];
+ }
  function refill(a,b){
    a.remove();b.remove();
-   // 补一个新词的英文 + 另一个新词的中文，另一半下次补，避免新词成对出现在底部
-   let enW,zhW;
-   if(pendingMate){enW=pendingMate.enW;zhW=pendingMate.zhW;pendingMate=null}
-   else{const w1=nextWord(),w2=nextWord();enW=w1;zhW=w2;pendingMate={enW:w2,zhW:w1}}
-   const swap=Math.random()<.5;
-   const fresh=swap?[createTile(zhW,'zh',a.dataset.col),createTile(enW,'en',b.dataset.col)]
-                  :[createTile(enW,'en',a.dataset.col),createTile(zhW,'zh',b.dataset.col)];
+   const h1=drawHalf();let h2=drawHalf();
+   while(h2.w.id===h1.w.id){halfPool.push(h2);h2=drawHalf()} // 两半不成对
+   const fresh=[createTile(h1.w,h1.kind,a.dataset.col),createTile(h2.w,h2.kind,b.dataset.col)];
    fresh.forEach(t=>{t.classList.add('fresh');grid.appendChild(t)});
    layout(true);
-   requestAnimationFrame(()=>{fresh.forEach(t=>t.classList.remove('fresh'));fitAll()});
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{fresh.forEach(t=>t.classList.remove('fresh'));fitAll()}));
  }
  const words=[];for(let i=0;i<rows;i++)words.push(nextWord());
  const left=[],right=[];
