@@ -230,7 +230,7 @@ function start(){
  const pool=WORDS;
  boardsEl.className='boards'+(mode==='dual'?' dual':'');boardsEl.innerHTML='';
  if(mode==='dual'){const mid=document.createElement('div');mid.className='midclock';
-   mid.innerHTML='<div class="cnts"><div class="cnt a"><small>'+players[0]+' 已答对</small><span id="cntA">0</span> 组</div><div class="cnt b"><small>'+players[1]+' 已答对</small><span id="cntB">0</span> 组</div></div><div class="vs">VS</div><div class="sec" id="midSec">'+(infinite?'60':'0.0')+'</div><div class="unit">'+(infinite?'剩余秒':'秒')+'</div>';
+   mid.innerHTML='<div class="cnts"><div class="cnt a"><small>'+players[0]+' 已答对</small><span id="cntA">0</span> 组</div><div class="cnt b"><small>'+players[1]+' 已答对</small><span id="cntB">0</span> 组</div></div><div class="vs">VS</div><div class="sec" id="midSec">'+(infinite?'60.0':'0.0')+'</div><div class="unit">'+(infinite?'剩余秒':'秒')+'</div>';
    boardsEl.append(makeBoard(players[0],'left',pool,rows,0),mid,makeBoard(players[1],'right',pool,rows,1))}
  else boardsEl.append(makeBoard(players[0]==='甲'?'单人挑战':players[0],'right',pool,rows,0));
  requestAnimationFrame(fitAll);
@@ -238,7 +238,7 @@ function start(){
  timer=setInterval(()=>{const el=(Date.now()-startAt)/1000;
    const s=infinite?Math.max(0,60-el).toFixed(1):el.toFixed(1);
    boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s});
-   const ms=document.getElementById('midSec');if(ms)ms.textContent=infinite?Math.ceil(60-el):s;
+   const ms=document.getElementById('midSec');if(ms)ms.textContent=s;
    const ca=document.getElementById('cntA'),cb=document.getElementById('cntB'),ps2=boardsEl.querySelectorAll('.panel .cleared');
    if(ca&&ps2[0])ca.textContent=ps2[0].textContent;if(cb&&ps2[1])cb.textContent=ps2[1].textContent;
    if(infinite&&el>=60)endBattle();},100);
