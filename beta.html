@@ -59,7 +59,7 @@ footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}h1{font-size:28px}.sub{display:none}}
 </style></head><body><div class="wrap">
 <header><a class="backbtn" href="/">← 返回</a><button class="lbbtn" id="lbBtn">🏆 排行榜</button><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
-<p class="sub">每人两列：英文中文混排，左右各选一个配对消除。无限模式消掉补新词，双人先消满 20 对获胜；关掉则消完这一板结束。</p></header>
+<p class="sub">每人两列：英文中文混排，左右各选一个配对消除。无限模式消掉一直补新词，没有总数；关掉则消完这一板结束，双人先消完获胜。</p></header>
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
 <div class="switch on" id="infiniteSwitch"><span>无限模式</span><span class="track"></span></div>
@@ -108,8 +108,8 @@ function fitTile(){fitAll()}
 addEventListener('resize',()=>requestAnimationFrame(fitAll));
 function makeBoard(title,cls,pool,rows,sideIdx){
  const panel=document.createElement('section');panel.className='panel '+cls;
- const goal=infinite?(mode==='dual'?20:Infinity):rows;
- panel.innerHTML=`<div class="overlay" ${started?'hidden':''}><div class="side">${mode==='dual'?(sideIdx?'右 方':'左 方'):'选 手'}</div><div class="pname">${title}</div><button class="pick">👆 点选选手</button><button class="rand">🎲 随机抽人</button><div class="hint">选好人后点上方「开始游戏」</div></div><div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>${infinite&&mode==='dual'?'/20':''} 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
+ const goal=infinite?Infinity:rows;
+ panel.innerHTML=`<div class="overlay" ${started?'hidden':''}><div class="side">${mode==='dual'?(sideIdx?'右 方':'左 方'):'选 手'}</div><div class="pname">${title}</div><button class="pick">👆 点选选手</button><button class="rand">🎲 随机抽人</button><div class="hint">选好人后点上方「开始游戏」</div></div><div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b> 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
  panel.querySelector('.overlay .pick').onclick=()=>openPicker(sideIdx||0);
  panel.querySelector('.overlay .rand').onclick=()=>randomPick();
  const grid=panel.querySelector('.grid');
