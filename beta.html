@@ -27,7 +27,7 @@ footer{text-align:center;color:#6d93ab;margin-top:18px;font-size:14px}
 @media(max-width:760px){.boards.dual{grid-template-columns:1fr}.grid{grid-template-columns:repeat(3,1fr)}.tile{min-height:64px}}
 </style></head><body><div class="wrap">
 <header><div class="kicker">PVP竞技场</div><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
-<p class="sub">点一个英文方块，再点它对应的中文意思，配对成功两个一起消失。点错了没关系，再试一次。</p></header>
+<p class="sub">无限模式：配对成功两个一起消失，马上自动补上新词。点错了没关系，再试一次。双人先消满 20 对获胜。</p></header>
 <div class="controls">
 <div class="seg" id="modeSeg"><button data-mode="single" class="on">单人挑战</button><button data-mode="dual">双人对战</button></div>
 <div class="seg" id="countSeg"><button data-n="6">6 对</button><button data-n="8" class="on">8 对</button><button data-n="10">10 对</button></div>
@@ -42,48 +42,69 @@ function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Ma
 let audioEl=null;
 function speak(t,id){try{if(audioEl)audioEl.pause();audioEl=new Audio('audio/'+id+'.mp3');audioEl.play().catch(()=>tts(t))}catch(e){tts(t)}}
 function tts(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-function makeBoard(title,cls,pairs){
+function makeBoard(title,cls,pool){
  const panel=document.createElement('section');panel.className='panel '+cls;
- panel.innerHTML=`<div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>/${pairs.length} · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
- const grid=panel.querySelector('.grid');let sel=null,cleared=0,finished=0;
- const tiles=shuffle(pairs.flatMap(p=>[{...p,kind:'en',text:p.en},{...p,kind:'zh',text:p.zh}]));
- tiles.forEach(t=>{
-  const b=document.createElement('button');b.className='tile '+t.kind;b.textContent=t.text;b.dataset.id=t.id;b.dataset.kind=t.kind;
-  b.onclick=()=>{
-   if(b.classList.contains('gone'))return;
-   if(t.kind==='en')speak(t.en,t.id);
-   if(!sel){sel=b;b.classList.add('sel');return}
-   if(sel===b){sel.classList.remove('sel');sel=null;return}
-   if(sel.dataset.id===b.dataset.id&&sel.dataset.kind!==b.dataset.kind){
-     sel.classList.add('gone');b.classList.add('gone');sel=null;cleared++;
-     panel.querySelector('.cleared').textContent=cleared;
-     if(cleared===pairs.length){finished=((Date.now()-startAt)/1000).toFixed(1);
-       const d=panel.querySelector('.done');d.hidden=false;d.textContent=`🎉 全部消除！用时 ${finished} 秒`;
-       panel.dataset.finished=finished;checkWin();}
-   }else{
-     b.classList.add('wrong');sel.classList.add('wrong');
-     setTimeout(()=>{b.classList.remove('wrong');sel&&sel.classList.remove('wrong','sel');sel=null},360);
-   }
-  };
-  grid.appendChild(b);
- });
+ const goal=mode==='dual'?20:Infinity;
+ panel.innerHTML=`<div class="phead"><span>${title}</span><span class="stat">已消 <b class="cleared">0</b>${mode==='dual'?'/20':''} 对 · <span class="time">0.0</span> 秒</span></div><div class="grid"></div><div class="done" hidden></div>`;
+ const grid=panel.querySelector('.grid');let sel=null,cleared=0,queue=shuffle(pool),qi=0;
+ const visible=new Set();
+ function nextWord(){while(qi<queue.length&&visible.has(queue[qi].id))qi++;
+   if(qi>=queue.length){queue=shuffle(pool);qi=0;while(visible.has(queue[qi].id))qi++}
+   return queue[qi++]}
+ function fillTile(b,word,kind){
+   b.className='tile '+kind;b.textContent=kind==='en'?word.en:word.zh;
+   b.dataset.id=word.id;b.dataset.kind=kind;b.dataset.en=word.en;
+   b.style.opacity='0';requestAnimationFrame(()=>{b.style.opacity='1'});
+ }
+ function spawnPair(slotA,slotB){
+   const w=nextWord();visible.add(w.id);
+   const kinds=Math.random()<.5?['en','zh']:['zh','en'];
+   fillTile(slotA,w,kinds[0]);fillTile(slotB,w,kinds[1]);
+ }
+ const slots=[];
+ for(let i=0;i<pairN*2;i++){const b=document.createElement('button');b.className='tile';grid.appendChild(b);slots.push(b);
+   b.onclick=()=>{
+     if(panel.dataset.finished)return;
+     if(b.dataset.kind==='en')speak(b.dataset.en,b.dataset.id);
+     if(!sel){sel=b;b.classList.add('sel');return}
+     if(sel===b){sel.classList.remove('sel');sel=null;return}
+     if(sel.dataset.id===b.dataset.id&&sel.dataset.kind!==b.dataset.kind){
+       const a=sel;sel=null;cleared++;visible.delete(b.dataset.id);
+       panel.querySelector('.cleared').textContent=cleared;
+       a.classList.add('gone');b.classList.add('gone');
+       if(cleared>=goal){panel.dataset.finished=((Date.now()-startAt)/1000).toFixed(1);
+         const d=panel.querySelector('.done');d.hidden=false;
+         d.textContent=`🎉 消满 20 对！用时 ${panel.dataset.finished} 秒`;checkWin();return}
+       setTimeout(()=>spawnPair(a,b),320);
+     }else{
+       const a=sel;b.classList.add('wrong');a.classList.add('wrong');
+       setTimeout(()=>{b.classList.remove('wrong');a.classList.remove('wrong','sel');if(sel===a)sel=null},360);
+     }
+   };
+ }
+ for(let i=0;i<pairN;i++)spawnPair(slots[i*2],slots[i*2+1]);
+ // 打乱初始位置
+ shuffle(slots).forEach(b=>grid.appendChild(b));
  return panel;
 }
 function checkWin(){
  const ps=[...boardsEl.children];
- if(mode==='dual'&&ps.every(p=>p.dataset.finished)){
-   clearInterval(timer);
-   const [a,b]=ps.map(p=>parseFloat(p.dataset.finished));
-   const msg=a===b?'🤝 平局！':(a<b?'🏆 甲获胜！':'🏆 乙获胜！');
-   ps.forEach(p=>{const d=p.querySelector('.done');d.textContent+=`　${msg}`});
- }else if(mode==='single'&&ps[0].dataset.finished)clearInterval(timer);
+ if(mode==='dual'){
+   const done=ps.filter(p=>p.dataset.finished);
+   if(done.length){clearInterval(timer);
+     const winner=done[0]===ps[0]?'甲':'乙';
+     ps.forEach(p=>{const d=p.querySelector('.done');d.hidden=false;
+       if(p!==done[0])d.textContent=`已消 ${p.querySelector('.cleared').textContent} 对`;
+       d.textContent+=`　🏆 ${winner}获胜！`});
+   }
+ }
 }
 function start(){
  clearInterval(timer);startAt=Date.now();
- const pairs=shuffle(WORDS).slice(0,pairN);
+ const pool=WORDS;
  boardsEl.className='boards'+(mode==='dual'?' dual':'');boardsEl.innerHTML='';
- if(mode==='dual'){boardsEl.append(makeBoard('甲','left',pairs),makeBoard('乙','right',pairs))}
- else boardsEl.append(makeBoard('单人挑战','right',pairs));
+ if(mode==='dual'){boardsEl.append(makeBoard('甲','left',pool),makeBoard('乙','right',pool))}
+ else boardsEl.append(makeBoard('单人挑战 · 无限模式','right',pool));
  timer=setInterval(()=>{const s=((Date.now()-startAt)/1000).toFixed(1);
    boardsEl.querySelectorAll('.panel').forEach(p=>{if(!p.dataset.finished)p.querySelector('.time').textContent=s})},100);
 }
