@@ -1,4 +1,5 @@
-// PVP竞技场 v2.1.0 · KV 数据层（换回 KV，排行榜实时）+ v2.0.2 性能前端（Cloudflare Pages advanced mode）
+// PVP竞技场 v2.1.1 · KV 数据层（换回 KV，排行榜实时）+ v2.0.2 性能前端（Cloudflare Pages advanced mode）
+// v2.1.1 安全修复：/api/reset 需管理员会话；/api/roster 限额去重；后台登录失败边缘限频防刷 KV 写额度。
 // 存储沿用 1.3 版 KV 方式：整份 state 读-改-写 lb-v1。注意 KV 同 key 约 1 次写/秒、
 // 并发记成绩可能互相覆盖、写入后全球传播约需数十秒；换来的是边缘就近读、排行榜实时无缓存。
 // KV binding: LB_KV；key: lb-v1
@@ -185,6 +186,29 @@ async function audit(env, request, action, detail) {
     await env.LB_KV.put(ADMIN_LOG_KEY, JSON.stringify(list.slice(0, 500)));
   } catch {}
 }
+/* 后台登录失败限频：计数放边缘缓存（不耗 KV 写额度），同 IP 15 分钟内失败 5 次锁定 15 分钟；
+   失败日志合并：同 IP 10 分钟内只记一条，锁定事件单独记一条。缓存按机房计、可能被淘汰，
+   是防刷额度/防爆破的减速带，不替代强密码。 */
+const LOGIN_FAIL_MAX = 5, LOGIN_WINDOW_MS = 15 * 60 * 1000, LOGIN_LOCK_MS = 15 * 60 * 1000;
+async function loginGuardKey(request) {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  return new Request('https://login-guard.invalid/' + (await sha256(ip)).slice(0, 32));
+}
+async function loginGuardGet(request) {
+  if (typeof caches === 'undefined') return null;
+  try {
+    const hit = await caches.default.match(await loginGuardKey(request));
+    return hit ? await hit.json() : null;
+  } catch { return null; }
+}
+async function loginGuardPut(request, state) {
+  if (typeof caches === 'undefined') return;
+  try {
+    await caches.default.put(await loginGuardKey(request), new Response(JSON.stringify(state), {
+      headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=1800' }
+    }));
+  } catch {}
+}
 async function loadAuth(env) {
   const raw = await env.LB_KV.get(ADMIN_AUTH_KEY);
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }
@@ -267,8 +291,30 @@ async function handleAdmin(request, env, url) {
   if (url.pathname === '/api/admin/login' && request.method === 'POST') {
     const auth = await loadAuth(env);
     if (!auth) return json({ error: 'not set up' }, 409);
+    const now = Date.now();
+    const guard = await loginGuardGet(request);
+    if (guard && guard.lockedUntil > now) {
+      return json({ error: '登录失败次数太多，请 15 分钟后再试' }, 429);
+    }
     const password = String(body.password || '');
-    if (!timingSafeEqual(await hashPassword(password, auth.salt), auth.hash)) { await audit(env, request, 'login_failed', '密码不对'); return json({ error: '密码不对' }, 403); }
+    if (!timingSafeEqual(await hashPassword(password, auth.salt), auth.hash)) {
+      const inWindow = guard && now - guard.firstAt < LOGIN_WINDOW_MS;
+      const fails = (inWindow ? guard.fails : 0) + 1;
+      const locked = fails >= LOGIN_FAIL_MAX;
+      const lastAuditAt = inWindow ? (guard.lastAuditAt || 0) : 0;
+      const shouldAudit = locked || now - lastAuditAt > 10 * 60 * 1000;
+      await loginGuardPut(request, {
+        fails, firstAt: inWindow ? guard.firstAt : now,
+        lockedUntil: locked ? now + LOGIN_LOCK_MS : 0,
+        lastAuditAt: shouldAudit ? now : lastAuditAt
+      });
+      if (shouldAudit) {
+        await audit(env, request, locked ? 'login_locked' : 'login_failed',
+          locked ? '登录失败 ' + fails + ' 次，已锁定 15 分钟' : '密码不对（同 IP 失败日志 10 分钟内合并）');
+      }
+      return json({ error: locked ? '登录失败次数太多，请 15 分钟后再试' : '密码不对' }, locked ? 429 : 403);
+    }
+    await loginGuardPut(request, { fails: 0, firstAt: now, lockedUntil: 0, lastAuditAt: 0 });
     await audit(env, request, 'login', '登录后台');
     const token = await createSession(env);
     return new Response(JSON.stringify({ ok: true }), {
@@ -572,18 +618,26 @@ export default {
     }
 
     if (url.pathname === '/api/roster') {
+      /* 限制：必须带合法班级、名单总量封顶、已存在不写 KV（防刷写额度/灌名单） */
       const name = cleanName(body.name);
-      if (name) {
-        rosterUpsert(state, name, normCls(body.cls));
+      const cls = normCls(body.cls);
+      if (!name || !cls) return json({ error: '姓名和班级（1–34）都要填' }, 400);
+      const exists = state.roster.some(e => e.name === name && (e.cls || null) === cls);
+      if (!exists) {
+        if (state.roster.length >= 2500) return json({ error: '名单已满' }, 409);
+        rosterUpsert(state, name, cls);
         await save(env, state);
       }
       return json(view(state, subject));
     }
 
     if (url.pathname === '/api/reset') {
+      /* v2.1.1：清成绩必须有管理员会话（先在 /admin 登录），无会话直接拒绝、不动数据 */
+      if (!(await isAdmin(request, env))) return json({ error: '需要先登录老师后台才能重置成绩' }, 401);
       /* 只清当前学科，另一科与共用名单保留 */
       state.subjects[subject].data = {};
       await save(env, state);
+      await audit(env, request, 'reset_scores', '重置' + (subject === 'en' ? '英语' : '语文') + '云端成绩');
       return json(view(state, subject));
     }
 

@@ -2722,7 +2722,7 @@ $('resetTitle').addEventListener('click',async()=>{
   }
   resetDoing=true; closeReset();
   const res=await postCloud('/api/reset',{subject});
-  if(!res) saveLB({});
+  if(!res) alert('重置被拒绝：需要先在老师后台 /admin 登录，再回来重置。成绩没有被清掉。');
   resetDoing=false;
   renderLB();
 });
