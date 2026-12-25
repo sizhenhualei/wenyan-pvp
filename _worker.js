@@ -1,17 +1,12 @@
-// PVP竞技场 · 云端排行榜 API（Cloudflare Pages advanced mode）
-// KV binding: LB_KV；key: lb-v1
-// 新版结构: { subjects:{zh:{data},en:{data}}, roster:[{name,cls}] }
-// 旧版 {data,roster} 自动迁移为语文榜，英语榜从空榜开始，旧成绩不丢。
-// 名单与班级两科共用；成绩、胜场与重置按学科隔离。
-const KEY = 'lb-v1';
-
+// PVP竞技场 v1.4 Beta · D1 数据层（Cloudflare Pages advanced mode）
+// 绑定: DB (D1)。接口与 KV 版完全兼容，前端 index/beta/admin 无需改动。
+// 成绩用单条 UPSERT 原子累加，不再整份 state 读+写；无 KV 同 key 1次/秒与并发覆盖问题。
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
   });
 }
-
 const normSubject = s => s === 'en' ? 'en' : 'zh';
 const normCls = c => {
   const s = String(c == null ? '' : c).trim();
@@ -19,100 +14,103 @@ const normCls = c => {
   return (s !== '' && Number.isInteger(n) && n >= 1 && n <= 34) ? String(n) : null;
 };
 const cleanName = n => typeof n === 'string' ? n.trim().slice(0, 8) : '';
-const keyOf = (name, cls) => name + '|' + (cls || '');
-
-function normRoster(list) {
-  const out = [], seen = new Set();
-  for (const item of Array.isArray(list) ? list : []) {
-    const name = typeof item === 'string' ? cleanName(item)
-      : (item && typeof item.name === 'string' ? cleanName(item.name) : '');
-    if (!name) continue;
-    const cls = normCls(item && item.cls);
-    const k = keyOf(name, cls);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push(cls ? { name, cls } : { name });
-  }
-  return out;
-}
-function rosterUpsert(state, name, cls) {
-  if (!state.roster.some(e => e.name === name && (e.cls || null) === (cls || null))) {
-    state.roster.push(cls ? { name, cls } : { name });
-  }
-}
-/* 旧键（纯姓名）迁移为 姓名|班级；同键冲突时合并成绩 */
-function normData(raw, roster) {
-  const out = {};
-  for (const e of Object.values(raw || {})) {
-    if (!e || !e.name) continue;
-    let cls = normCls(e.cls);
-    if (!cls) {
-      const hit = roster.find(r => r.name === e.name && r.cls);
-      if (hit) cls = hit.cls;
-    }
-    const k = keyOf(e.name, cls);
-    if (!out[k]) { out[k] = { ...e, cls }; continue; }
-    const o = out[k];
-    o.wins = (o.wins || 0) + (e.wins || 0);
-    o.games = (o.games || 0) + (e.games || 0);
-    o.score = (o.score || 0) + (e.score || 0);
-    o.right = (o.right || 0) + (e.right || 0);
-    o.tries = (o.tries || 0) + (e.tries || 0);
-    o.manualGames = (o.manualGames || 0) + (e.manualGames || 0);
-    o.manualScore = (o.manualScore || 0) + (e.manualScore || 0);
-    o.bestCombo = Math.max(o.bestCombo || 0, e.bestCombo || 0);
-    if (e.fastestMs !== null && e.fastestMs !== undefined && (o.fastestMs === null || o.fastestMs === undefined || e.fastestMs < o.fastestMs)) o.fastestMs = e.fastestMs;
-  }
-  return out;
-}
-
-function emptyState() {
-  return { subjects: { zh: { data: {} }, en: { data: {} } }, roster: [] };
-}
-
-async function load(env) {
-  const raw = await env.LB_KV.get(KEY);
-  if (!raw) return emptyState();
-  try {
-    const v = JSON.parse(raw);
-    const roster = normRoster(v.roster);
-    if (v.subjects && typeof v.subjects === 'object') {
-      return {
-        subjects: {
-          zh: { data: normData(v.subjects.zh && v.subjects.zh.data, roster) },
-          en: { data: normData(v.subjects.en && v.subjects.en.data, roster) }
-        },
-        roster
-      };
-    }
-    /* 旧版只有一张榜，全部归语文 */
-    return {
-      subjects: {
-        zh: { data: normData(v.data, roster) },
-        en: { data: {} }
-      },
-      roster
-    };
-  } catch { return emptyState(); }
-}
-
-async function save(env, state) {
-  await env.LB_KV.put(KEY, JSON.stringify(state));
-}
-
-function view(state, subject) {
-  return { subject, data: state.subjects[subject].data, roster: state.roster };
-}
-
 const num = (v, max) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0;
 };
 
+/* ---------- 建表（与 migrations/0001_init.sql 一致，首次请求幂等执行） ---------- */
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS scores(
+     subject TEXT NOT NULL, name TEXT NOT NULL, cls TEXT NOT NULL DEFAULT '',
+     wins INTEGER NOT NULL DEFAULT 0, games INTEGER NOT NULL DEFAULT 0,
+     score INTEGER NOT NULL DEFAULT 0, right INTEGER NOT NULL DEFAULT 0,
+     tries INTEGER NOT NULL DEFAULT 0, fastest_ms INTEGER,
+     best_combo INTEGER NOT NULL DEFAULT 0,
+     manual_games INTEGER NOT NULL DEFAULT 0, manual_score INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY(subject, name, cls))`,
+  `CREATE TABLE IF NOT EXISTS roster(
+     name TEXT NOT NULL, cls TEXT NOT NULL DEFAULT '', PRIMARY KEY(name, cls))`,
+  `CREATE TABLE IF NOT EXISTS beta_records(
+     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, mode TEXT NOT NULL,
+     pairs INTEGER NOT NULL, time REAL NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS questions(
+     subject TEXT PRIMARY KEY, data TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_auth(
+     id INTEGER PRIMARY KEY CHECK(id=1), salt TEXT NOT NULL, hash TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_sessions(
+     token TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_log(
+     id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, action TEXT NOT NULL,
+     detail TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS submissions(
+     id TEXT PRIMARY KEY, filename TEXT NOT NULL, subject TEXT NOT NULL,
+     requirements TEXT NOT NULL DEFAULT '', bank TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL,
+     updated_at TEXT, size INTEGER NOT NULL DEFAULT 0, result TEXT NOT NULL DEFAULT '')`,
+  // 上传文件 base64 分块存（D1 单行上限约 2MB，8MB 文件切 500KB 一块）
+  `CREATE TABLE IF NOT EXISTS submission_chunks(
+     id TEXT NOT NULL, idx INTEGER NOT NULL, data TEXT NOT NULL,
+     PRIMARY KEY(id, idx))`,
+  `CREATE TABLE IF NOT EXISTS offline_imports(
+     id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, subject TEXT NOT NULL,
+     source TEXT NOT NULL, rows_json TEXT NOT NULL, count INTEGER NOT NULL,
+     totals_json TEXT NOT NULL, at TEXT NOT NULL)`
+];
+let schemaReady = null;
+function ensureSchema(env) {
+  if (!schemaReady) {
+    schemaReady = env.DB.batch(SCHEMA.map(sql => env.DB.prepare(sql)))
+      .catch(e => { schemaReady = null; throw e; });
+  }
+  return schemaReady;
+}
 
-/* ---------- 老师后台 /admin：题库管理 ---------- */
-const ADMIN_AUTH_KEY = 'admin-auth-v1';
-const QUESTIONS_KEY = 'questions-v1';
+/* ---------- 榜单视图（与 KV 版返回结构一致） ---------- */
+async function view(env, subject) {
+  const [scoreRows, rosterRows] = await Promise.all([
+    env.DB.prepare('SELECT * FROM scores WHERE subject=?').bind(subject).all(),
+    env.DB.prepare('SELECT name, cls FROM roster').all()
+  ]);
+  const data = {};
+  for (const r of scoreRows.results) {
+    const cls = r.cls || null;
+    data[r.name + '|' + (cls || '')] = {
+      name: r.name, cls, wins: r.wins, games: r.games, score: r.score,
+      right: r.right, tries: r.tries, fastestMs: r.fastest_ms,
+      bestCombo: r.best_combo, manualGames: r.manual_games, manualScore: r.manual_score
+    };
+  }
+  const roster = rosterRows.results.map(r => r.cls ? { name: r.name, cls: r.cls } : { name: r.name });
+  return { subject, data, roster };
+}
+const rosterStmt = (env, name, cls) =>
+  env.DB.prepare('INSERT OR IGNORE INTO roster(name, cls) VALUES(?,?)').bind(name, cls || '');
+
+/* 一局成绩：单条 UPSERT 原子累加（games/score/right/tries 相加，best_combo 取大，fastest 取小） */
+function recordStmt(env, subject, p) {
+  const name = cleanName(p.name);
+  if (!name) return null;
+  const cls = normCls(p.cls) || '';
+  const f = Number(p.fastestMs);
+  const fastest = (Number.isFinite(f) && f >= 0 && f <= 4000) ? Math.round(f) : null;
+  return env.DB.prepare(
+    `INSERT INTO scores(subject,name,cls,wins,games,score,right,tries,fastest_ms,best_combo)
+     VALUES(?,?,?,0,1,?,?,?,?,?)
+     ON CONFLICT(subject,name,cls) DO UPDATE SET
+       games=games+1, score=score+excluded.score, right=right+excluded.right,
+       tries=tries+excluded.tries,
+       best_combo=MAX(best_combo, excluded.best_combo),
+       fastest_ms=CASE WHEN excluded.fastest_ms IS NULL THEN fastest_ms
+                       WHEN fastest_ms IS NULL THEN excluded.fastest_ms
+                       ELSE MIN(fastest_ms, excluded.fastest_ms) END`
+  ).bind(subject, name, cls, num(p.score, 1000), num(p.right, 50), num(p.tries, 50),
+         fastest, num(p.maxCombo, 50));
+}
+
+/* ---------- 老师后台 /admin ---------- */
+// SETUP_CODE_SHA256 与线上版相同（一次性设置码哈希，迁移后已有管理员时不会用到）
 const SETUP_CODE_SHA256 = 'REPLACE_WITH_SHA256_OF_YOUR_ONE_TIME_SETUP_CODE';
 const enc = new TextEncoder();
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -130,42 +128,41 @@ function timingSafeEqual(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-const ADMIN_LOG_KEY = 'admin-log-v1';
 async function audit(env, request, action, detail) {
   try {
-    const raw = await env.LB_KV.get(ADMIN_LOG_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    list.unshift({
-      at: new Date().toISOString(), action,
-      detail: String(detail || '').slice(0, 300),
-      ip: request.headers.get('cf-connecting-ip') || '',
-      ua: String(request.headers.get('user-agent') || '').slice(0, 120)
-    });
-    await env.LB_KV.put(ADMIN_LOG_KEY, JSON.stringify(list.slice(0, 500)));
+    await env.DB.prepare('INSERT INTO admin_log(at,action,detail,ip,ua) VALUES(?,?,?,?,?)')
+      .bind(new Date().toISOString(), action, String(detail || '').slice(0, 300),
+            request.headers.get('cf-connecting-ip') || '',
+            String(request.headers.get('user-agent') || '').slice(0, 120)).run();
   } catch {}
 }
 async function loadAuth(env) {
-  const raw = await env.LB_KV.get(ADMIN_AUTH_KEY);
-  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+  return env.DB.prepare('SELECT salt, hash FROM admin_auth WHERE id=1').first();
 }
 async function createSession(env) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
-  await env.LB_KV.put('admin-session:' + token, '1', { expirationTtl: 7 * 24 * 3600 });
+  await env.DB.prepare('INSERT INTO admin_sessions(token, expires_at) VALUES(?,?)')
+    .bind(token, Date.now() + 7 * 24 * 3600 * 1000).run();
   return token;
 }
 function sessionCookie(token, maxAge) {
   return 'pvp_admin=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
 }
 async function isAdmin(request, env) {
-  const cookie = request.headers.get('cookie') || '';
-  const m = cookie.match(/(?:^|;\s*)pvp_admin=([0-9a-f]{64})/);
+  const m = (request.headers.get('cookie') || '').match(/(?:^|;\s*)pvp_admin=([0-9a-f]{64})/);
   if (!m) return false;
-  return !!(await env.LB_KV.get('admin-session:' + m[1]));
+  const row = await env.DB.prepare('SELECT expires_at FROM admin_sessions WHERE token=?').bind(m[1]).first();
+  return !!row && row.expires_at > Date.now();
 }
 async function loadQuestions(env, request) {
-  const raw = await env.LB_KV.get(QUESTIONS_KEY);
-  if (raw) { try { return JSON.parse(raw); } catch {} }
-  /* 云端还没存过题库时，用站点自带的种子题库 */
+  const rows = await env.DB.prepare('SELECT subject, data FROM questions').all();
+  if (rows.results.length) {
+    const bank = { version: 0 };
+    for (const r of rows.results) { try { bank[r.subject] = JSON.parse(r.data); } catch {} }
+    const meta = await env.DB.prepare("SELECT value FROM meta WHERE key='questions'").first();
+    if (meta) { try { Object.assign(bank, JSON.parse(meta.value)); } catch {} }
+    if (bank.zh && bank.en) return bank;
+  }
   const origin = new URL(request.url).origin;
   const [zh, en] = await Promise.all([
     env.ASSETS.fetch(new Request(origin + '/questions-zh.json')).then(r => r.json()),
@@ -188,6 +185,13 @@ function validQuestions(list, subject) {
   }
   return true;
 }
+const subView = r => ({
+  id: r.id, filename: r.filename, subject: r.subject, requirements: r.requirements,
+  bank: r.bank, status: r.status, createdAt: r.created_at,
+  ...(r.updated_at ? { updatedAt: r.updated_at } : {}),
+  size: r.size, result: r.result
+});
+
 async function handleAdmin(request, env, url) {
   if (url.pathname === '/api/questions' && request.method === 'GET') {
     const bank = await loadQuestions(env, request);
@@ -216,7 +220,8 @@ async function handleAdmin(request, env, url) {
     if (!timingSafeEqual(await sha256(code), SETUP_CODE_SHA256)) { await audit(env, request, 'setup_failed', '设置码不对'); return json({ error: '设置码不对' }, 403); }
     if (password.length < 6) return json({ error: '密码至少 6 位' }, 400);
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
-    await env.LB_KV.put(ADMIN_AUTH_KEY, JSON.stringify({ salt, hash: await hashPassword(password, salt) }));
+    await env.DB.prepare('INSERT INTO admin_auth(id,salt,hash) VALUES(1,?,?)')
+      .bind(salt, await hashPassword(password, salt)).run();
     await audit(env, request, 'setup', '首次设置管理员密码');
     const token = await createSession(env);
     return new Response(JSON.stringify({ ok: true }), {
@@ -226,8 +231,9 @@ async function handleAdmin(request, env, url) {
   if (url.pathname === '/api/admin/login' && request.method === 'POST') {
     const auth = await loadAuth(env);
     if (!auth) return json({ error: 'not set up' }, 409);
-    const password = String(body.password || '');
-    if (!timingSafeEqual(await hashPassword(password, auth.salt), auth.hash)) { await audit(env, request, 'login_failed', '密码不对'); return json({ error: '密码不对' }, 403); }
+    if (!timingSafeEqual(await hashPassword(String(body.password || ''), auth.salt), auth.hash)) {
+      await audit(env, request, 'login_failed', '密码不对'); return json({ error: '密码不对' }, 403);
+    }
     await audit(env, request, 'login', '登录后台');
     const token = await createSession(env);
     return new Response(JSON.stringify({ ok: true }), {
@@ -237,7 +243,7 @@ async function handleAdmin(request, env, url) {
   if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
   if (url.pathname === '/api/admin/logout' && request.method === 'POST') {
     const m = (request.headers.get('cookie') || '').match(/pvp_admin=([0-9a-f]{64})/);
-    if (m) await env.LB_KV.delete('admin-session:' + m[1]);
+    if (m) await env.DB.prepare('DELETE FROM admin_sessions WHERE token=?').bind(m[1]).run();
     await audit(env, request, 'logout', '退出登录');
     return new Response(JSON.stringify({ ok: true }), {
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'set-cookie': sessionCookie('', 0) }
@@ -254,19 +260,21 @@ async function handleAdmin(request, env, url) {
     bank[subject] = body.questions;
     bank.version = (bank.version || 0) + 1;
     bank.updatedAt = new Date().toISOString();
-    await env.LB_KV.put(QUESTIONS_KEY, JSON.stringify(bank));
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO questions(subject,data) VALUES(?,?) ON CONFLICT(subject) DO UPDATE SET data=excluded.data')
+        .bind(subject, JSON.stringify(body.questions)),
+      // 另一科也落库，避免之后只剩一科时回退种子
+      env.DB.prepare('INSERT OR IGNORE INTO questions(subject,data) VALUES(?,?)')
+        .bind(subject === 'en' ? 'zh' : 'en', JSON.stringify(bank[subject === 'en' ? 'zh' : 'en'] || [])),
+      env.DB.prepare("INSERT INTO meta(key,value) VALUES('questions',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+        .bind(JSON.stringify({ version: bank.version, updatedAt: bank.updatedAt }))
+    ]);
     await audit(env, request, 'questions_save', (subject === 'en' ? '英语' : '语文') + '题库保存：' + oldCount + ' → ' + body.questions.length + ' 题，版本 ' + bank.version);
     return json({ ok: true, version: bank.version, count: body.questions.length });
   }
-
-  /* 老师上传题库文件 + 要求，安安定时检查处理 */
-  const SUBMISSIONS_KEY = 'submissions-v1';
-  async function loadSubmissions(env) {
-    const raw = await env.LB_KV.get(SUBMISSIONS_KEY);
-    try { return raw ? JSON.parse(raw) : []; } catch { return []; }
-  }
   if (url.pathname === '/api/admin/submissions' && request.method === 'GET') {
-    return json({ submissions: await loadSubmissions(env) });
+    const rows = await env.DB.prepare('SELECT * FROM submissions ORDER BY created_at DESC LIMIT 100').all();
+    return json({ submissions: rows.results.map(subView) });
   }
   if (url.pathname === '/api/admin/submissions' && request.method === 'POST') {
     const filename = String(body.filename || '').slice(0, 120);
@@ -281,40 +289,41 @@ async function handleAdmin(request, env, url) {
       status: 'pending', createdAt: new Date().toISOString(),
       size: Math.round(content.length * 3 / 4), result: ''
     };
-    await env.LB_KV.put('submission-file:' + id, content);
-    const list = await loadSubmissions(env);
-    list.unshift(item);
-    await env.LB_KV.put(SUBMISSIONS_KEY, JSON.stringify(list.slice(0, 100)));
+    const stmts = [env.DB.prepare(
+      'INSERT INTO submissions(id,filename,subject,requirements,bank,status,created_at,size,result) VALUES(?,?,?,?,?,?,?,?,?)')
+      .bind(id, filename, item.subject, item.requirements, item.bank, 'pending', item.createdAt, item.size, '')];
+    for (let i = 0, idx = 0; i < content.length; i += 500000, idx++) {
+      stmts.push(env.DB.prepare('INSERT INTO submission_chunks(id,idx,data) VALUES(?,?,?)')
+        .bind(id, idx, content.slice(i, i + 500000)));
+    }
+    await env.DB.batch(stmts);
     await audit(env, request, 'submission_upload', '上传题库文件《' + filename + '》' + (item.bank ? '，题库名：' + item.bank : '') + '，学科：' + (item.subject === 'en' ? '英语' : '语文'));
     return json({ ok: true, submission: item });
   }
   const subFile = url.pathname.match(/^\/api\/admin\/submissions\/([\w-]+)\/file$/);
   if (subFile && request.method === 'GET') {
-    const content = await env.LB_KV.get('submission-file:' + subFile[1]);
-    if (!content) return json({ error: '文件不存在' }, 404);
-    return json({ contentBase64: content });
+    const rows = await env.DB.prepare('SELECT data FROM submission_chunks WHERE id=? ORDER BY idx').bind(subFile[1]).all();
+    if (!rows.results.length) return json({ error: '文件不存在' }, 404);
+    return json({ contentBase64: rows.results.map(r => r.data).join('') });
   }
   const subStatus = url.pathname.match(/^\/api\/admin\/submissions\/([\w-]+)\/status$/);
   if (subStatus && request.method === 'POST') {
-    const list = await loadSubmissions(env);
-    const item = list.find(x => x.id === subStatus[1]);
-    if (!item) return json({ error: '记录不存在' }, 404);
-    item.status = ['pending', 'processing', 'done', 'failed'].includes(body.status) ? body.status : item.status;
-    item.result = String(body.result || '').slice(0, 1000);
-    item.updatedAt = new Date().toISOString();
-    await env.LB_KV.put(SUBMISSIONS_KEY, JSON.stringify(list));
-    await audit(env, request, 'submission_status', '题库文件《' + item.filename + '》状态 → ' + item.status + (item.result ? '：' + item.result : ''));
-    return json({ ok: true, submission: item });
-  }
-  /* 老师批量导入线下汇总成绩：只新增、不覆盖；必须写来源，整批留痕，同一批不能重复导入 */
-  const OFFLINE_IMPORTS_KEY = 'offline-imports-v1';
-  async function loadOfflineImports(env) {
-    const raw = await env.LB_KV.get(OFFLINE_IMPORTS_KEY);
-    try { return raw ? JSON.parse(raw) : []; } catch { return []; }
+    const row = await env.DB.prepare('SELECT * FROM submissions WHERE id=?').bind(subStatus[1]).first();
+    if (!row) return json({ error: '记录不存在' }, 404);
+    const status = ['pending', 'processing', 'done', 'failed'].includes(body.status) ? body.status : row.status;
+    const result = String(body.result || '').slice(0, 1000);
+    const updatedAt = new Date().toISOString();
+    await env.DB.prepare('UPDATE submissions SET status=?, result=?, updated_at=? WHERE id=?')
+      .bind(status, result, updatedAt, subStatus[1]).run();
+    await audit(env, request, 'submission_status', '题库文件《' + row.filename + '》状态 → ' + status + (result ? '：' + result : ''));
+    return json({ ok: true, submission: { ...subView(row), status, result, updatedAt } });
   }
   if (url.pathname === '/api/admin/offline-imports' && request.method === 'GET') {
-    const imports = await loadOfflineImports(env);
-    return json({ imports: imports.map(({ rows, ...rest }) => rest) });
+    const rows = await env.DB.prepare('SELECT * FROM offline_imports ORDER BY at DESC LIMIT 100').all();
+    return json({ imports: rows.results.map(r => ({
+      id: r.id, hash: r.hash, subject: r.subject, source: r.source,
+      count: r.count, totals: JSON.parse(r.totals_json), at: r.at
+    })) });
   }
   if (url.pathname === '/api/admin/offline-import' && request.method === 'POST') {
     const subject = normSubject(body.subject);
@@ -339,7 +348,7 @@ async function handleAdmin(request, env, url) {
       const cls = normCls(r && r.cls);
       if (!name) errors.push('第 ' + line + ' 行：姓名不能为空');
       if (!cls) errors.push('第 ' + line + ' 行：班级要是 1–34');
-      const k = keyOf(name, cls);
+      const k = name + '|' + (cls || '');
       if (name && cls && seen.has(k)) errors.push('第 ' + line + ' 行：' + cls + '班' + name + ' 在这一批里重复了，先合并成一行');
       seen.add(k);
       const games = intField(r && r.games, '场次', line, 1, 200);
@@ -365,32 +374,35 @@ async function handleAdmin(request, env, url) {
     });
     if (errors.length) return json({ error: errors[0], errors: errors.slice(0, 20) }, 400);
     const batchHash = await sha256(JSON.stringify({ subject, source, rows }));
-    const imports = await loadOfflineImports(env);
-    const dup = imports.find(x => x.hash === batchHash);
+    const dup = await env.DB.prepare('SELECT at FROM offline_imports WHERE hash=?').bind(batchHash).first();
     if (dup) return json({ error: '这一批已经导入过了（' + dup.at + '），不能重复导入' }, 409);
-    const state = await load(env);
-    const data = state.subjects[subject].data;
-    for (const r of rows) {
-      const k = keyOf(r.name, r.cls);
-      const e = data[k] || { name: r.name, cls: r.cls, wins: 0, games: 0, score: 0, right: 0, tries: 0, fastestMs: null, bestCombo: 0, manualGames: 0, manualScore: 0 };
-      e.games += r.games; e.wins += r.wins; e.score += r.score;
-      e.right += r.right; e.tries += r.tries;
-      e.bestCombo = Math.max(e.bestCombo || 0, r.bestCombo);
-      if (r.fastestMs !== null && (e.fastestMs === null || e.fastestMs === undefined || r.fastestMs < e.fastestMs)) e.fastestMs = r.fastestMs;
-      e.manualGames = (e.manualGames || 0) + r.games;
-      e.manualScore = (e.manualScore || 0) + r.score;
-      data[k] = e;
-      rosterUpsert(state, r.name, r.cls);
-    }
     const totals = rows.reduce((a, r) => ({ games: a.games + r.games, wins: a.wins + r.wins, score: a.score + r.score }), { games: 0, wins: 0, score: 0 });
     const batch = {
       id: 'imp-' + Date.now().toString(36) + '-' + batchHash.slice(0, 8),
       hash: batchHash, subject, source, rows,
       count: rows.length, totals, at: new Date().toISOString()
     };
-    await save(env, state);
-    imports.unshift(batch);
-    await env.LB_KV.put(OFFLINE_IMPORTS_KEY, JSON.stringify(imports.slice(0, 100)));
+    const stmts = [env.DB.prepare(
+      'INSERT INTO offline_imports(id,hash,subject,source,rows_json,count,totals_json,at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(batch.id, batchHash, subject, source, JSON.stringify(rows), rows.length, JSON.stringify(totals), batch.at)];
+    for (const r of rows) {
+      stmts.push(env.DB.prepare(
+        `INSERT INTO scores(subject,name,cls,wins,games,score,right,tries,fastest_ms,best_combo,manual_games,manual_score)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(subject,name,cls) DO UPDATE SET
+           wins=wins+excluded.wins, games=games+excluded.games, score=score+excluded.score,
+           right=right+excluded.right, tries=tries+excluded.tries,
+           best_combo=MAX(best_combo, excluded.best_combo),
+           fastest_ms=CASE WHEN excluded.fastest_ms IS NULL THEN fastest_ms
+                           WHEN fastest_ms IS NULL THEN excluded.fastest_ms
+                           ELSE MIN(fastest_ms, excluded.fastest_ms) END,
+           manual_games=manual_games+excluded.manual_games,
+           manual_score=manual_score+excluded.manual_score`
+      ).bind(subject, r.name, r.cls, r.wins, r.games, r.score, r.right, r.tries,
+             r.fastestMs, r.bestCombo, r.games, r.score));
+      stmts.push(rosterStmt(env, r.name, r.cls));
+    }
+    await env.DB.batch(stmts); // 整批一个事务：要么全进、要么全不进
     await audit(env, request, 'offline_import',
       (subject === 'en' ? '英语' : '语文') + '线下成绩导入 ' + rows.length + ' 人，共 ' + totals.games + ' 场/' + totals.wins + ' 胜/' + totals.score + ' 分；来源：' + source);
     return json({ ok: true, batchId: batch.id, imported: rows.length, totals });
@@ -403,15 +415,15 @@ async function handleAdmin(request, env, url) {
     const password = String(body.newPassword || '');
     if (password.length < 6) return json({ error: '密码至少 6 位' }, 400);
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
-    await env.LB_KV.put(ADMIN_AUTH_KEY, JSON.stringify({ salt, hash: await hashPassword(password, salt) }));
+    await env.DB.prepare('UPDATE admin_auth SET salt=?, hash=? WHERE id=1')
+      .bind(salt, await hashPassword(password, salt)).run();
     await audit(env, request, 'password_change', '修改管理员密码');
     return json({ ok: true });
   }
   if (url.pathname === '/api/admin/logs' && request.method === 'GET') {
-    const raw = await env.LB_KV.get(ADMIN_LOG_KEY);
-    let logs = [];
-    try { logs = raw ? JSON.parse(raw) : []; } catch {}
-    return json({ logs });
+    const rows = await env.DB.prepare(
+      'SELECT at, action, detail, ip, ua FROM admin_log ORDER BY id DESC LIMIT 500').all();
+    return json({ logs: rows.results });
   }
   return json({ error: 'not found' }, 404);
 }
@@ -435,14 +447,15 @@ export default {
       }
       return res;
     }
-    if (!env.LB_KV) return json({ error: 'KV not bound' }, 500);
+    if (!env.DB) return json({ error: 'D1 not bound' }, 500);
+    await ensureSchema(env);
     if (url.pathname === '/api/questions' || url.pathname.startsWith('/api/admin/')) {
       return handleAdmin(request, env, url);
     }
-
     if (url.pathname === '/api/beta/leaderboard' && request.method === 'GET') {
-      const raw = await env.LB_KV.get('beta-lb-v1');
-      return json({ list: raw ? JSON.parse(raw) : [] });
+      const rows = await env.DB.prepare(
+        'SELECT name, mode, pairs, time, at FROM beta_records ORDER BY pairs DESC, time ASC LIMIT 200').all();
+      return json({ list: rows.results });
     }
     if (url.pathname === '/api/beta/record' && request.method === 'POST') {
       let body; try { body = await request.json(); } catch { return json({ error: 'bad json' }, 400); }
@@ -450,78 +463,49 @@ export default {
       const pairs = Math.min(999, Math.max(0, Number(body.pairs) || 0));
       const time = Math.min(9999, Math.max(0, Number(body.time) || 0));
       if (!name || !pairs || !time) return json({ error: 'bad record' }, 400);
-      const raw = await env.LB_KV.get('beta-lb-v1');
-      const list = raw ? JSON.parse(raw) : [];
-      list.push({ name, mode: body.mode === 'dual' ? 'dual' : 'single', pairs, time, at: Date.now() });
-      list.sort((a, b) => b.pairs - a.pairs || a.time - b.time);
-      await env.LB_KV.put('beta-lb-v1', JSON.stringify(list.slice(0, 200)));
+      await env.DB.prepare('INSERT INTO beta_records(name,mode,pairs,time,at) VALUES(?,?,?,?,?)')
+        .bind(name, body.mode === 'dual' ? 'dual' : 'single', pairs, time, Date.now()).run();
       return json({ ok: true });
     }
     if (url.pathname === '/api/leaderboard' && request.method === 'GET') {
-      const subject = normSubject(url.searchParams.get('subject'));
-      return json(view(await load(env), subject));
+      return json(await view(env, normSubject(url.searchParams.get('subject'))));
     }
-
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     let body;
     try { body = await request.json(); } catch { return json({ error: 'bad json' }, 400); }
     const subject = normSubject(body && body.subject);
-    const state = await load(env);
-    const data = state.subjects[subject].data;
 
     if (url.pathname === '/api/record') {
       const players = Array.isArray(body.players) ? body.players.slice(0, 2) : [];
       if (!players.length) return json({ error: 'no players' }, 400);
+      const stmts = [];
       for (const p of players) {
-        const name = cleanName(p.name);
-        if (!name) continue;
-        const cls = normCls(p.cls);
-        const k = keyOf(name, cls);
-        const e = data[k] || { name, cls, wins: 0, games: 0, score: 0, right: 0, tries: 0, fastestMs: null, bestCombo: 0 };
-        e.games += 1;
-        e.score += num(p.score, 1000);
-        e.right += num(p.right, 50);
-        e.tries += num(p.tries, 50);
-        e.bestCombo = Math.max(e.bestCombo, num(p.maxCombo, 50));
-        const f = Number(p.fastestMs);
-        if (Number.isFinite(f) && f >= 0 && f <= 4000 && (e.fastestMs === null || f < e.fastestMs)) {
-          e.fastestMs = Math.round(f);
-        }
-        data[k] = e;
-        rosterUpsert(state, name, cls);
+        const stmt = recordStmt(env, subject, p);
+        if (stmt) { stmts.push(stmt); stmts.push(rosterStmt(env, cleanName(p.name), normCls(p.cls))); }
       }
-      /* winner 兼容旧版字符串与新版 {name,cls} */
       const w = body.winner;
       const wName = cleanName(typeof w === 'string' ? w : (w && w.name));
       const wCls = normCls(w && w.cls);
-      if (wName) {
-        const wk = keyOf(wName, wCls);
-        if (data[wk]) data[wk].wins += 1;
-        else {
-          const hit = Object.values(data).find(e => e.name === wName);
-          if (hit) hit.wins += 1;
-        }
+      if (wName && stmts.length) {
+        // 先按姓名+班级精确加胜场；同名多班且没给班级时退回任意一班（兼容旧版）
+        stmts.push(env.DB.prepare(
+          `UPDATE scores SET wins=wins+1 WHERE rowid=
+             (SELECT rowid FROM scores WHERE subject=? AND name=?
+              ORDER BY (cls=?) DESC LIMIT 1)`
+        ).bind(subject, wName, wCls || ''));
       }
-      await save(env, state);
-      return json(view(state, subject));
+      if (stmts.length) await env.DB.batch(stmts);
+      return json(await view(env, subject));
     }
-
     if (url.pathname === '/api/roster') {
       const name = cleanName(body.name);
-      if (name) {
-        rosterUpsert(state, name, normCls(body.cls));
-        await save(env, state);
-      }
-      return json(view(state, subject));
+      if (name) await rosterStmt(env, name, normCls(body.cls)).run();
+      return json(await view(env, subject));
     }
-
     if (url.pathname === '/api/reset') {
-      /* 只清当前学科，另一科与共用名单保留 */
-      state.subjects[subject].data = {};
-      await save(env, state);
-      return json(view(state, subject));
+      await env.DB.prepare('DELETE FROM scores WHERE subject=?').bind(subject).run();
+      return json(await view(env, subject));
     }
-
     return json({ error: 'not found' }, 404);
   }
 };
