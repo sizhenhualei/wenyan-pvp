@@ -191,6 +191,12 @@ function validQuestions(list, subject) {
 async function handleAdmin(request, env, url) {
   if (url.pathname === '/api/questions' && request.method === 'GET') {
     const bank = await loadQuestions(env, request);
+    const cv = url.searchParams.get('v');
+    if (cv !== null && Number(cv) === (bank.version || 0)) {
+      return new Response(JSON.stringify({ unchanged: true, version: bank.version || 0 }), {
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+      });
+    }
     return new Response(JSON.stringify(bank), {
       headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60' }
     });

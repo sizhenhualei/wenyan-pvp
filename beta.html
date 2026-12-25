@@ -296,6 +296,7 @@ function openPicker(side){
  box.onclick=e=>{if(e.target===box)box.hidden=true};
 }
 fetch('/api/leaderboard?subject=en').then(r=>r.json()).then(d=>{(d.roster||[]).forEach(x=>{if(!roster.some(y=>y.name===x.name&&y.cls===x.cls))roster.push(x)})}).catch(()=>{});
-fetch('/api/questions').then(r=>r.json()).then(d=>{const en=(d.en||[]).filter(q=>q.word&&q.answer&&q.answer.length<18);
- if(en.length>20)WORDS=en.map(q=>({id:q.id,en:q.word,zh:q.answer.split('；')[0].split(',')[0].trim()}));}).catch(()=>{}).finally(start);
+try{const c=JSON.parse(localStorage.getItem('pvp-arena-questions')||'null');if(c&&Array.isArray(c.en)&&c.en.length>20)WORDS=c.en.filter(q=>q.word&&q.answer&&q.answer.length<18).map(q=>({id:q.id,en:q.word,zh:q.answer.split('；')[0].split(',')[0].trim()}));}catch(e){}
+fetch('/api/questions?v='+((JSON.parse(localStorage.getItem('pvp-arena-questions')||'null')||{}).version||0)).then(r=>r.json()).then(d=>{if(d.unchanged)return;const en=(d.en||[]).filter(q=>q.word&&q.answer&&q.answer.length<18);
+ if(en.length>20){WORDS=en.map(q=>({id:q.id,en:q.word,zh:q.answer.split('；')[0].split(',')[0].trim()}));try{const c=JSON.parse(localStorage.getItem('pvp-arena-questions')||'{}');c.en=d.en;c.version=d.version||0;localStorage.setItem('pvp-arena-questions',JSON.stringify(c));}catch(e){}}}).catch(()=>{}).finally(start);
 </script><!-- lb on demand --></body></html>

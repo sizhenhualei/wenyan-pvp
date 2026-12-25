@@ -1325,8 +1325,8 @@ document.addEventListener('click',e=>{
     if(cached && Array.isArray(cached.zh) && cached.zh.length>=10) ZH_QUESTIONS=cached.zh;
     if(cached && Array.isArray(cached.en) && cached.en.length>=10) EN_QUESTIONS=cached.en;
   }catch(e){}
-  fetch('/api/questions').then(r=>r.ok?r.json():null).then(bank=>{
-    if(!bank) return;
+  fetch('/api/questions?v='+((JSON.parse(localStorage.getItem('pvp-arena-questions')||'null')||{}).version||0)).then(r=>r.ok?r.json():null).then(bank=>{
+    if(!bank||bank.unchanged) return;
     if(Array.isArray(bank.zh) && bank.zh.length>=10) ZH_QUESTIONS=bank.zh;
     if(Array.isArray(bank.en) && bank.en.length>=10) EN_QUESTIONS=bank.en;
     try{ localStorage.setItem('pvp-arena-questions',JSON.stringify({zh:ZH_QUESTIONS,en:EN_QUESTIONS,version:bank.version||0})); }catch(e){}
