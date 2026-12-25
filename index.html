@@ -1018,7 +1018,6 @@ body.is-phone .subject-switch{margin-top:14px}
       <div>
         <div class="pick-label">题 库</div>
         <div class="bank-dropdown" id="bankPick"></div>
-        <div id="qSyncStatus" style="text-align:center;font-size:12px;opacity:.65;margin-top:4px">题库：本地优先，后台同步</div>
       </div>
       <div>
         <div class="pick-label">题 量</div>
@@ -1325,6 +1324,8 @@ function renderBankPick(){
     try{ localStorage.setItem('pvp-arena-bank-'+subject,selectedBank); }catch(e){}
     box.classList.remove('open');
     renderBankPick();
+    // 手动选了还没下载的题库：提示加载中并优先下载选中的那套（插队）
+    if(selectedBank && typeof ensureBankLoaded==='function') ensureBankLoaded(selectedBank);
   }));
 }
 document.addEventListener('click',e=>{
@@ -1395,7 +1396,47 @@ function assembleFromLocal(){
   if(en.length>=10) EN_QUESTIONS=en;
   return zh.length+en.length;
 }
-function qSyncStatus(text){ const el=document.getElementById('qSyncStatus'); if(el) el.textContent=text; }
+
+/* v2.0.2：后台下载完全静默；手动选未下载题库时才提示加载中并优先下载选中的那套 */
+let qPriorityBankKey=''; // subject:bank，下载队列插队到最前
+let qDownloadQueue=[];   // 当前同步轮的待下载队列（可被优先插队重排）
+function bankLoaded(subj,bank){
+  if(!bank) return true;
+  const mk=subj+':'+bank;
+  if(MEM_BANKS[mk] && MEM_BANKS[mk].length>=5) return true;
+  try{ const v=JSON.parse(localStorage.getItem(qbankKey(subj,bank))||'null');
+    if(v && Array.isArray(v.questions) && v.questions.length>=5) return true; }catch(e){}
+  const all=subj==='en'?EN_QUESTIONS:ZH_QUESTIONS;
+  return all.filter(q=>bankOf(q)===bank).length>=5;
+}
+function prioritizeBank(subj,bank){
+  qPriorityBankKey=subj+':'+bank;
+  const i=qDownloadQueue.findIndex(b=>b.subject===subj && b.bank===bank);
+  if(i>0){ const [b]=qDownloadQueue.splice(i,1); qDownloadQueue.unshift(b); }
+}
+function showBankLoading(bank){
+  hideBankLoading();
+  const tip=document.createElement('div'); tip.className='anticheat-box'; tip.id='bankLoadingTip';
+  tip.innerHTML='<div class="anticheat-card"><div class="txt">「'+bank+'」加载中…</div></div>';
+  document.body.appendChild(tip);
+}
+function hideBankLoading(){ const t=document.getElementById('bankLoadingTip'); if(t) t.remove(); }
+async function ensureBankLoaded(bank){
+  if(!bank || bankLoaded(subject,bank)) return true;
+  prioritizeBank(subject,bank);
+  showBankLoading(bank);
+  try{
+    // 同步可能还没拉到清单/已结束：触发一轮，优先套在队列最前先下
+    for(let round=0; round<3 && !bankLoaded(subject,bank); round++){
+      prioritizeBank(subject,bank);
+      await Promise.race([syncQuestionsIncremental(), sleepMs(25000)]);
+      if(!bankLoaded(subject,bank)) await sleepMs(600);
+    }
+  }catch(e){}
+  hideBankLoading();
+  if(typeof renderBankPick==='function') renderBankPick();
+  return bankLoaded(subject,bank);
+}
 window.__qSyncStats={downloadedBanks:0, downloadedBytes:0, removedBanks:0, manifestBytes:0, done:false};
 function fetchTimeout(url, ms){
   if(window.AbortController){
@@ -1414,14 +1455,12 @@ function syncQuestionsIncremental(){
       try{ await syncQuestionsOnce(); window.__qSyncStats.done=true; return true; }
       catch(e){
         if(ZH_QUESTIONS.length+EN_QUESTIONS.length>=10){
-          qSyncStatus('题库更新失败，先用本地题库（'+(ZH_QUESTIONS.length+EN_QUESTIONS.length)+' 题）');
           window.__qSyncStats.done=true; return true;
         }
-        if(attempt<3){ qSyncStatus('题库下载失败，正在重试（'+attempt+'/3）…'); await sleepMs(1200*attempt); }
+        if(attempt<3){ await sleepMs(1200*attempt); }
       }
     }
     window.__qSyncStats.done=false;
-    qSyncStatus('题库下载失败，点开始会自动重试');
     return false;
   })().then(v=>{ qSyncRunning=null; return v; },e=>{ qSyncRunning=null; throw e; });
   window.__qSyncReady=qSyncRunning;
@@ -1443,8 +1482,14 @@ async function syncQuestionsOnce(){
       window.__qSyncStats.removedBanks++;
     }
     let done=0, failed=0;
-    for(const b of plan.download){
-      qSyncStatus('题库后台同步中… '+b.bank+'（'+(++done)+'/'+plan.download.length+'）');
+    qDownloadQueue=plan.download.slice();
+    if(qPriorityBankKey){
+      const pi=qDownloadQueue.findIndex(b=>(b.subject+':'+b.bank)===qPriorityBankKey);
+      if(pi>0){ const [pb]=qDownloadQueue.splice(pi,1); qDownloadQueue.unshift(pb); }
+    }
+    while(qDownloadQueue.length){
+      const b=qDownloadQueue.shift();
+      done++;
       let ok=false;
       for(let t=0;t<2 && !ok;t++){
         try{
@@ -1468,11 +1513,6 @@ async function syncQuestionsOnce(){
     if(total<10) throw new Error('no questions assembled');
     try{ localStorage.setItem('pvp-arena-questions', JSON.stringify({zh:ZH_QUESTIONS,en:EN_QUESTIONS,version:manifest.version||0})); }catch(e){}
     if(typeof renderBankPick==='function') renderBankPick();
-    qSyncStatus(failed
-      ? '题库已就绪 '+total+' 题（'+failed+' 套更新失败，稍后自动重试）'
-      : (plan.download.length
-        ? '题库已更新 '+plan.download.length+' 套 · 共 '+total+' 题（本地长期保存）'
-        : '题库已是最新 · 共 '+total+' 题（本地长期保存）'));
     if(failed) setTimeout(()=>{ syncQuestionsIncremental(); }, 15000);
 }
 (function initQuestions(){
@@ -1484,8 +1524,6 @@ async function syncQuestionsOnce(){
       if(cached && Array.isArray(cached.en) && cached.en.length>=10) EN_QUESTIONS=cached.en;
     }catch(e){}
   }
-  if(ZH_QUESTIONS.length+EN_QUESTIONS.length>=10)
-    qSyncStatus('题库本地就绪 '+(ZH_QUESTIONS.length+EN_QUESTIONS.length)+' 题 · 后台查更新');
   // 2) 主页加载好后空闲时后台增量同步，不堵首屏
   const kick=()=>{ syncQuestionsIncremental(); };
   setTimeout(kick, 50); // 不只靠 requestIdleCallback（旧华为浏览器可能不触发），主页出后立刻后台下
@@ -1745,13 +1783,13 @@ $('btnSoundQuiz').addEventListener('click',toggleSound);
 
 /* 开始：同一套题、同一顺序，左右独立作答 */
 async function startGame(){
-  if(!allQuestions().length){
-    qSyncStatus('题库下载中，下载完自动开始…');
-    const tip=document.createElement('div'); tip.className='anticheat-box';
-    tip.innerHTML='<div class="anticheat-card"><div class="txt">题库下载中，下载完自动开始…</div></div>';
-    document.body.appendChild(tip);
+  if(selectedBank && !bankLoaded(subject,selectedBank)){
+    const ok=await ensureBankLoaded(selectedBank);
+    if(!ok){ alert('题库加载失败，检查网络后再点开始'); return; }
+  } else if(!allQuestions().length){
+    showBankLoading('题库');
     try{ await Promise.race([syncQuestionsIncremental(), sleepMs(25000)]); }catch(e){}
-    tip.remove();
+    hideBankLoading();
     if(!allQuestions().length){ alert('题库下载失败，检查网络后再点开始'); return; }
   }
   let nameL = $('nameLeft').value.trim() || '红方';
