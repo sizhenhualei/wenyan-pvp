@@ -1,4 +1,4 @@
-// PVP竞技场 v1.4 Beta · D1 数据层（Cloudflare Pages advanced mode）
+// PVP竞技场 v2.0.1 · D1 数据层 + 性能优化（主页内嵌题库名单、后台增量下载、边缘缓存）（Cloudflare Pages advanced mode）
 // 绑定: DB (D1)。接口与 KV 版完全兼容，前端 index/beta/admin 无需改动。
 // 成绩用单条 UPSERT 原子累加，不再整份 state 读+写；无 KV 同 key 1次/秒与并发覆盖问题。
 function json(obj, status = 200) {
@@ -6,6 +6,45 @@ function json(obj, status = 200) {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
   });
+}
+
+/* ---------- v2.0.1 性能：边缘缓存 + 题库清单/单套增量接口（KV 零增量） ---------- */
+async function edgeCached(request, ctx, ttl, producer) {
+  if (typeof caches === 'undefined') { const o = await producer(); return Array.isArray(o) ? o[0] : o; }
+  const cache = caches.default;
+  const key = new Request(request.url, { method: 'GET' });
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const out0 = await producer();
+  const [res, realTtl] = Array.isArray(out0) ? out0 : [out0, ttl];
+  if (!res.ok) return res;
+  const headers = new Headers(res.headers);
+  headers.set('cache-control', `public, max-age=${realTtl}`);
+  const out = new Response(res.body, { status: res.status, headers });
+  if (ctx) ctx.waitUntil(cache.put(key, out.clone()));
+  return out;
+}
+const DEFAULT_BANK = { zh: '200个重点实词', en: '688高频词' };
+async function sha16(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+async function splitBanks(data) {
+  const banks = [];
+  for (const subject of ['zh', 'en']) {
+    const groups = new Map();
+    for (const q of (data[subject] || [])) {
+      const name = (q && q.bank) || DEFAULT_BANK[subject];
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(q);
+    }
+    for (const [name, qs] of groups) {
+      const text = JSON.stringify(qs);
+      banks.push({ subject, bank: name, count: qs.length, hash: await sha16(text),
+                   bytes: new TextEncoder().encode(text).length, questions: qs });
+    }
+  }
+  return banks;
 }
 const normSubject = s => s === 'en' ? 'en' : 'zh';
 const normCls = c => {
@@ -194,9 +233,20 @@ const subView = r => ({
 
 async function handleAdmin(request, env, url) {
   if (url.pathname === '/api/questions' && request.method === 'GET') {
-    const bank = await loadQuestions(env, request);
     const cv = url.searchParams.get('v');
-    if (cv !== null && Number(cv) === (bank.version || 0)) {
+    if (cv !== null) {
+      // 先只读 meta 版本号，一致直接回 unchanged，不读题库全文
+      const meta = await env.DB.prepare("SELECT value FROM meta WHERE key='questions'").first();
+      let version = 0;
+      if (meta) { try { version = JSON.parse(meta.value).version || 0; } catch {} }
+      if (Number(cv) === version) {
+        return new Response(JSON.stringify({ unchanged: true, version }), {
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+    }
+    const bank = await loadQuestions(env, request);
+    if (false) {
       return new Response(JSON.stringify({ unchanged: true, version: bank.version || 0 }), {
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
       });
@@ -429,7 +479,7 @@ async function handleAdmin(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/admin' || url.pathname === '/admin/') {
       const res = await env.ASSETS.fetch(new Request(new URL('/admin.html', url), request));
@@ -449,13 +499,38 @@ export default {
     }
     if (!env.DB) return json({ error: 'D1 not bound' }, 500);
     await ensureSchema(env);
+    if (url.pathname === '/api/questions/manifest' && request.method === 'GET') {
+      return edgeCached(request, ctx, 60, async () => {
+        const data = await loadQuestions(env, request);
+        const banks = (await splitBanks(data)).map(({ questions, ...m }) => m);
+        return json({ version: data.version || 0, banks });
+      });
+    }
+    if (url.pathname === '/api/questions/bank' && request.method === 'GET') {
+      return edgeCached(request, ctx, 60, async () => {
+        const subject = normSubject(url.searchParams.get('subject'));
+        const bank = url.searchParams.get('bank') || '';
+        const h = url.searchParams.get('h') || '';
+        const data = await loadQuestions(env, request);
+        const found = (await splitBanks(data)).find(b => b.subject === subject && b.bank === bank);
+        if (!found) return json({ error: 'bank not found' }, 404);
+        return [json({ subject, bank, hash: found.hash, count: found.count,
+                       questions: found.questions, stale: !!h && h !== found.hash }),
+                h === found.hash ? 86400 : 60];
+      });
+    }
+    if (url.pathname === '/api/questions' && request.method === 'GET' && !url.searchParams.has('v')) {
+      return edgeCached(request, ctx, 60, () => handleAdmin(request, env, url));
+    }
     if (url.pathname === '/api/questions' || url.pathname.startsWith('/api/admin/')) {
       return handleAdmin(request, env, url);
     }
     if (url.pathname === '/api/beta/leaderboard' && request.method === 'GET') {
-      const rows = await env.DB.prepare(
-        'SELECT name, mode, pairs, time, at FROM beta_records ORDER BY pairs DESC, time ASC LIMIT 200').all();
-      return json({ list: rows.results });
+      return edgeCached(request, ctx, 15, async () => {
+        const rows = await env.DB.prepare(
+          'SELECT name, mode, pairs, time, at FROM beta_records ORDER BY pairs DESC, time ASC LIMIT 200').all();
+        return json({ list: rows.results });
+      });
     }
     if (url.pathname === '/api/beta/record' && request.method === 'POST') {
       let body; try { body = await request.json(); } catch { return json({ error: 'bad json' }, 400); }
@@ -468,7 +543,8 @@ export default {
       return json({ ok: true });
     }
     if (url.pathname === '/api/leaderboard' && request.method === 'GET') {
-      return json(await view(env, normSubject(url.searchParams.get('subject'))));
+      return edgeCached(request, ctx, 15, async () =>
+        json(await view(env, normSubject(url.searchParams.get('subject')))));
     }
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     let body;
