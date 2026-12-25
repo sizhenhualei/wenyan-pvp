@@ -1587,6 +1587,12 @@ function startGame(){
   let nameL = $('nameLeft').value.trim() || '红方';
   if(chosenMode==='single' && (singleAnonymous || nameL==='红方')) nameL='挑战者';
   const nameR = $('nameRight').value.trim() || '蓝方';
+  if(chosenMode==='duo' && nameL===nameR && nameL!=='红方'){
+    alert('不能刷分😡😡😡');
+    $('nameRight').value=''; if(typeof pickedCls!=='undefined') delete pickedCls.right;
+    const nr=$('nameRight'); if(nr) nr.dispatchEvent(new Event('input'));
+    return;
+  }
   state = {
     mode: chosenMode, anonymous: chosenMode==='single' && singleAnonymous,
     subject, sync: subject==='en' && chosenMode==='duo', syncTimer:null, inReview:false,

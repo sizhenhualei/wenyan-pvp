@@ -235,6 +235,7 @@ function checkWin(){
  }
 }
 function start(){
+ if(started&&mode==='dual'&&players[0]===players[1]&&players[0]!=='甲'){alert('不能刷分😡😡😡');players[1]='乙';started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';}
  clearInterval(timer);startAt=Date.now();
  const wide=innerWidth>=900;
  const rows=mode==='dual'?(wide?8:5):8;
