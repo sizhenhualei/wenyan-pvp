@@ -982,6 +982,7 @@ body.is-phone #screen-start{height:100%;overflow:hidden;touch-action:none;paddin
 body.is-phone .home-foot{position:fixed;left:0;right:0;bottom:0;z-index:5;background:transparent;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
 body.is-phone .bank-menu{max-height:34vh}
 body.is-phone .subject-switch{margin-top:14px}
+.anticheat-box{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999}.anticheat-card{background:#fffdf7;border-radius:20px;padding:34px 44px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)}.anticheat-card .big{font-size:64px;line-height:1.1}.anticheat-card .txt{font-size:34px;font-weight:900;color:#b83228;margin:10px 0 20px}.anticheat-card button{font-size:20px;font-weight:800;padding:10px 38px;border:0;border-radius:999px;background:#b83228;color:#fff;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1588,7 +1589,7 @@ function startGame(){
   if(chosenMode==='single' && (singleAnonymous || nameL==='红方')) nameL='挑战者';
   const nameR = $('nameRight').value.trim() || '蓝方';
   if(chosenMode==='duo' && nameL===nameR && nameL!=='红方'){
-    alert('不能刷分😡😡😡');
+    (()=>{const b=document.createElement('div');b.className='anticheat-box';b.innerHTML='<div class="anticheat-card"><div class="big">😡😡😡</div><div class="txt">不能刷分</div><button>确定</button></div>';b.querySelector('button').onclick=()=>b.remove();b.onclick=e=>{if(e.target===b)b.remove()};document.body.appendChild(b);})();
     $('nameRight').value=''; if(typeof pickedCls!=='undefined') delete pickedCls.right;
     const nr=$('nameRight'); if(nr) nr.dispatchEvent(new Event('input'));
     return;

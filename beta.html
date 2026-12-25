@@ -70,6 +70,7 @@ footer{text-align:center;color:#6d93ab;margin-top:8px;font-size:14px}
  .backbtn{left:8px}.lbbtn{right:8px}
  #modeSeg{display:none}
 }
+.anticheat-box{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999}.anticheat-card{background:#fff;border-radius:20px;padding:34px 44px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)}.anticheat-card .big{font-size:64px;line-height:1.1}.anticheat-card .txt{font-size:34px;font-weight:900;color:#b83228;margin:10px 0 20px}.anticheat-card button{font-size:20px;font-weight:800;padding:10px 38px;border:0;border-radius:999px;background:#b83228;color:#fff;cursor:pointer}
 </style></head><body><div class="wrap">
 <header><a class="backbtn" href="/">← 返回</a><button class="lbbtn" id="lbBtn">🏆 排行榜</button><h1>单词消消乐 <span class="beta">Beta 测试版</span></h1>
 <p class="sub">每人两列：英文中文混排，左右各选一个配对消除。限时模式倒计时 60 秒一直补新词，看谁消得多；关掉则消完这一板结束，双人先消完获胜。</p></header>
@@ -235,7 +236,7 @@ function checkWin(){
  }
 }
 function start(){
- if(started&&mode==='dual'&&players[0]===players[1]&&players[0]!=='甲'){alert('不能刷分😡😡😡');players[1]='乙';started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';}
+ if(started&&mode==='dual'&&players[0]===players[1]&&players[0]!=='甲'){(()=>{const b=document.createElement('div');b.className='anticheat-box';b.innerHTML='<div class="anticheat-card"><div class="big">😡😡😡</div><div class="txt">不能刷分</div><button>确定</button></div>';b.querySelector('button').onclick=()=>b.remove();b.onclick=e=>{if(e.target===b)b.remove()};document.body.appendChild(b);})();players[1]='乙';started=false;document.getElementById('startBtn').textContent='开始游戏 ▶';}
  clearInterval(timer);startAt=Date.now();
  const wide=innerWidth>=900;
  const rows=mode==='dual'?(wide?8:5):8;
